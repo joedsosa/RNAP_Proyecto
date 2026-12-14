@@ -1,0 +1,3 @@
+Unidad,Modelo,Params_Entrenables,Pct_Params_Entrenables,Tiempo_Entreno_s,Metrica_Test_Nombre,Metrica_Test_Valor
+UD8_Latente,AE_Conv,1514577,100.0,32.03,PSNR_dB_Test,24.81
+UD8_Latente,CVAE_Conv,1589345,100.0,31.21,PSNR_dB_Test,23.92

@@ -1,0 +1,69 @@
+{
+  "estado": "OK",
+  "vision": {
+    "ud6_cnn": {
+      "unidad": "UD6",
+      "modelo": "CNN_Propia_ResNetLigera",
+      "estado": "OK",
+      "clase_pred": "neumonia",
+      "probabilidades": {
+        "normal": 0.0,
+        "neumonia": 1.0
+      },
+      "prob_neumonia": 1.0
+    },
+    "ud7_transfer_lora": {
+      "unidad": "UD7",
+      "modelo": "ViT_LoRA",
+      "estado": "OK",
+      "clase_pred": "neumonia",
+      "probabilidades": {
+        "normal": 0.0001,
+        "neumonia": 0.9999
+      },
+      "prob_neumonia": 0.9999,
+      "pct_params_entrenables": 1.979
+    },
+    "ud8_latente": {
+      "unidad": "UD8",
+      "modelo": "AE_Conv",
+      "estado": "OK",
+      "error_reconstruccion_mse": 0.003,
+      "umbral_p95_val": 0.00651,
+      "es_atipica": false,
+      "dim_latente": 16
+    },
+    "riesgo_visual": 1.0,
+    "modelos_visuales_usados": 2
+  },
+  "secuencia": {
+    "unidad": "UD9",
+    "arquitectura": "GRU",
+    "estado": "OK",
+    "clase_pred": "N",
+    "probabilidades": {
+      "N": 0.9935,
+      "S": 0.0049,
+      "V": 0.0005,
+      "F": 0.0011
+    },
+    "riesgo_secuencial": 0.0065
+  },
+  "fusion_tardia": {
+    "estado": "OK",
+    "score_triaje": 0.6026,
+    "nivel": "medio",
+    "pesos": {
+      "visual": 0.6,
+      "secuencial": 0.4
+    },
+    "riesgo_visual": 1.0,
+    "riesgo_secuencial": 0.0065,
+    "imagen_atipica": false,
+    "avisos": [
+      "Prototipo de uso estrictamente academico. No realiza diagnostico medico."
+    ]
+  },
+  "latencia_ms": 18.4,
+  "dispositivo": "cuda"
+}

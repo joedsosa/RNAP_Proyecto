@@ -1,0 +1,76 @@
+{
+  "checkpoints": [
+    {
+      "nombre": "ud6_cnn",
+      "unidad": "UD6",
+      "ruta": "models/ud6_cnn.pt",
+      "tamano_MB": 4.71,
+      "descripcion": "CNN residual ligera entrenada desde cero (BatchNorm + Dropout) con Grad-CAM",
+      "metricas_test": {
+        "macro_f1": 0.8949,
+        "recall_neumonia": 0.9974
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud7_full_ft",
+      "unidad": "UD7",
+      "ruta": "models/ud7_full_ft.pt",
+      "tamano_MB": 21.02,
+      "descripcion": "vit_tiny_patch16_224 preentrenado (ImageNet) - estrategia full_ft",
+      "metricas_test": {
+        "macro_f1": 0.9141,
+        "recall_neumonia": 0.9974
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud7_linear_probe",
+      "unidad": "UD7",
+      "ruta": "models/ud7_linear_probe.pt",
+      "tamano_MB": 0.0,
+      "descripcion": "vit_tiny_patch16_224 preentrenado (ImageNet) - estrategia linear_probe",
+      "metricas_test": {
+        "macro_f1": 0.8165,
+        "recall_neumonia": 0.9564
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud7_lora",
+      "unidad": "UD7",
+      "ruta": "models/ud7_lora.pt",
+      "tamano_MB": 0.44,
+      "descripcion": "vit_tiny_patch16_224 preentrenado (ImageNet) - estrategia lora (solo adaptadores LoRA + cabeza; requiere el backbone preentrenado de timm)",
+      "metricas_test": {
+        "macro_f1": 0.8832,
+        "recall_neumonia": 0.9974
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud8_ae",
+      "unidad": "UD8",
+      "ruta": "models/ud8_ae.pt",
+      "tamano_MB": 5.8,
+      "descripcion": "Autoencoder convolucional (deteccion de imagenes atipicas por error de reconstruccion)",
+      "metricas_test": {
+        "mse": 0.00377,
+        "psnr_db": 24.81
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud8_cvae",
+      "unidad": "UD8",
+      "ruta": "models/ud8_cvae.pt",
+      "tamano_MB": 6.09,
+      "descripcion": "VAE condicional convolucional (generacion por clase y espacio latente)",
+      "metricas_test": {
+        "mse": 0.00465,
+        "psnr_db": 23.92
+      },
+      "seed": 42
+    }
+  ]
+}

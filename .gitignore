@@ -1,0 +1,19 @@
+# Datos pesados: se regeneran con  python data/get_data.py
+data/**/*.npz
+*.zip
+*.rar
+
+# Python / entornos
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Gradio y archivos locales
+.gradio/
+flagged/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*

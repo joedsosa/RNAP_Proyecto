@@ -1,0 +1,24 @@
+{
+  "images": {
+    "mode": "re-split_estratificado_70_15_15",
+    "duplicates_removed": 2,
+    "license": "CC BY-NC 4.0",
+    "medmnist_version": "3.0.2",
+    "n_classes": 7,
+    "download_date": "2026-12-14T07:31:02"
+  },
+  "ecg": {
+    "lead": "MLII",
+    "window": 187,
+    "sampling_hz": 360,
+    "classes": [
+      "N",
+      "S",
+      "V",
+      "F"
+    ],
+    "license": "ODC-By 1.0",
+    "wfdb_version": "6.3.0",
+    "download_date": "2026-12-14T07:31:37"
+  }
+}

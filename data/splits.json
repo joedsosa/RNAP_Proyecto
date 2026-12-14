@@ -1,0 +1,62 @@
+{
+  "ecg_records": {
+    "train": [
+      100,
+      101,
+      103,
+      106,
+      108,
+      111,
+      112,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      121,
+      123,
+      124,
+      200,
+      201,
+      203,
+      207,
+      209,
+      212,
+      213,
+      214,
+      215,
+      220,
+      222,
+      228,
+      230,
+      231,
+      234
+    ],
+    "val": [
+      109,
+      113,
+      202,
+      205,
+      219,
+      223,
+      233
+    ],
+    "test": [
+      105,
+      122,
+      208,
+      210,
+      221,
+      232
+    ]
+  },
+  "split_attempt": 2667,
+  "excluded_paced_records": [
+    102,
+    104,
+    107,
+    217
+  ],
+  "criterion": "split por registro (paciente), ~70/15/15; sin normalizar: los scalers se ajustan SOLO sobre train en la capa de modelos (UD9)"
+}

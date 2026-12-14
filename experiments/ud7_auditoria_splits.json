@@ -1,0 +1,24 @@
+{
+  "train_val": 8,
+  "train_test": 0,
+  "val_test": 0,
+  "n": {
+    "train": 4708,
+    "val": 524,
+    "test": 624
+  },
+  "distribucion_clases": {
+    "train": [
+      1214,
+      3494
+    ],
+    "val": [
+      135,
+      389
+    ],
+    "test": [
+      234,
+      390
+    ]
+  }
+}

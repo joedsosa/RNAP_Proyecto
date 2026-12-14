@@ -1,0 +1,4 @@
+modelo,params,t_epoca_s,t_total_s,pct_params_entrenables,val_macro_f1,val_acc,test_macro_f1,test_acc,clases_predichas_val
+RNN,12868,1.1189,22.3773,100.0,0.3716,0.9246,0.2247,0.7606,2
+LSTM,50692,2.6525,53.0498,100.0,0.4072,0.8987,0.4355,0.8463,4
+GRU,38084,2.7504,55.0084,100.0,0.4016,0.8628,0.4503,0.8539,4

@@ -1,0 +1,13 @@
+torch
+torchvision
+timm
+peft
+numpy
+pandas
+scikit-learn
+matplotlib
+umap-learn
+gradio
+grad-cam
+medmnist
+wfdb

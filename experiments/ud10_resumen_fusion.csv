@@ -1,0 +1,5 @@
+escenario,n,score_medio,pct_alto,pct_bajo
+img_neumonia+ecg_arritmia,10,0.842,60.0,0.0
+img_neumonia+ecg_normal,10,0.653,10.0,0.0
+img_normal+ecg_arritmia,10,0.372,0.0,40.0
+img_normal+ecg_normal,10,0.191,0.0,60.0

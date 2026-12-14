@@ -1,0 +1,3 @@
+modelo,mejor_epoca,params,t_epoca_s,t_total_s,test_mse,test_psnr_db,test_kl,umbral_atipico_p95_val,pct_test_sobre_umbral
+AE_Conv,25,1514577,1.28,32.03,0.00377,24.81,,0.00651,8.17
+CVAE_Conv,24,1589345,1.25,31.21,0.00465,23.92,16.985,0.00765,9.62
