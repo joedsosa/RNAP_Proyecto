@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diagrama 3 Capas - Equipo 3</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1600px; background: #ffffff; font-family: "Segoe UI", Arial, sans-serif; color: #1f2937; padding: 34px 40px 30px; }
+  h1 { font-size: 27px; text-align: center; color: #111827; }
+  .sub { text-align: center; font-size: 17px; color: #4b5563; margin-top: 6px; }
+  .disclaimer { text-align: center; font-size: 14.5px; color: #b45309; margin-top: 6px; font-weight: 600; }
+  .layer { border: 3px solid; border-radius: 14px; padding: 14px 18px 18px; margin-top: 18px; }
+  .layer-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .layer-title { font-size: 19px; font-weight: 700; }
+  .layer-meta { font-size: 14.5px; color: #374151; }
+  .layer-meta b { font-family: Consolas, monospace; }
+  .row { display: grid; gap: 14px; }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c5 { grid-template-columns: repeat(5, 1fr); }
+  .box { background: #ffffff; border: 2px solid; border-radius: 10px; padding: 11px 13px; }
+  .box h3 { font-size: 16px; margin-bottom: 3px; }
+  .box .who { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .box p { font-size: 13.5px; line-height: 1.38; color: #374151; }
+  .mono { font-family: Consolas, monospace; font-size: 12.8px; }
+
+  .L3 { border-color: #2563eb; background: #eff6ff; } .L3 .layer-title, .L3 .who { color: #1d4ed8; } .L3 .box { border-color: #93c5fd; }
+  .L2 { border-color: #0d9488; background: #f0fdfa; } .L2 .layer-title { color: #0f766e; }
+  .L1 { border-color: #d97706; background: #fffbeb; } .L1 .layer-title, .L1 .who { color: #b45309; } .L1 .box { border-color: #fcd34d; }
+
+  .ud6 { border-color: #3b82f6 !important; } .ud6 .who { color: #2563eb; }
+  .ud7 { border-color: #f59e0b !important; } .ud7 .who { color: #d97706; }
+  .ud8 { border-color: #8b5cf6 !important; } .ud8 .who { color: #7c3aed; }
+  .ud9 { border-color: #ef4444 !important; } .ud9 .who { color: #dc2626; }
+  .orq { border-color: #0d9488 !important; background: #ccfbf1 !important; } .orq .who { color: #0f766e; }
+
+  .link { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; font-size: 14.5px; color: #374151; }
+  .arrow { font-size: 30px; line-height: 1; font-weight: 700; }
+  .link.a1 .arrow { color: #0d9488; } .link.a2 .arrow { color: #d97706; }
+  .footer { margin-top: 16px; font-size: 13px; color: #6b7280; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>Arquitectura de 3 Capas de Software — Proyecto Final RNAP (UD6–UD10) · Equipo 3</h1>
+  <div class="sub">Sistema de Triaje Académico en Imágenes Médicas y Signos Vitales · Presentación ↔ Lógica Deep Learning ↔ Datos y Checkpoints</div>
+  <div class="disclaimer">Prototipo de uso estrictamente académico: no realiza diagnóstico médico.</div>
+
+  <!-- CAPA 3 -->
+  <div class="layer L3">
+    <div class="layer-head">
+      <div class="layer-title">CAPA 3 · PRESENTACIÓN Y OBSERVABILIDAD (Frontend — UD10)</div>
+      <div class="layer-meta"><b>/frontend</b> · <b>/docs</b> · Responsable: Integrante 5</div>
+    </div>
+    <div class="row c3">
+      <div class="box">
+        <h3>App Web Interactiva (Gradio)</h3>
+        <div class="who">app_gradio.py</div>
+        <p>Carga de imagen biomédica (PneumoniaMNIST) y de un latido ECG; muestra predicción, score de triaje y el aviso visible de uso académico.</p>
+      </div>
+      <div class="box">
+        <h3>Explicabilidad Visual</h3>
+        <div class="who">Grad-CAM · VAE · t-SNE/UMAP · ECG</div>
+        <p>Mapas Grad-CAM sobre la imagen, reconstrucciones del VAE, proyección del espacio latente y trazado del ECG clasificado.</p>
+      </div>
+      <div class="box">
+        <h3>Tablero de Ablación y Ética</h3>
+        <div class="who">ablation_summary.csv · Manual de Usuario</div>
+        <p>CNN vs. Transfer vs. LoRA, RNN vs. LSTM vs. GRU, análisis de falsos negativos, 3 casos reales de fallo y auditoría ética biomédica.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="link a1"><span class="arrow">⇅</span><span>Contrato de servicio: <span class="mono">RNAPBackendService</span> (backend/services/pipeline.py) devuelve DTO/JSON — <span class="mono">{clase_img, prob, gradcam, clase_ecg, score_triaje}</span> · La UI nunca carga checkpoints ni entrena</span></div>
+
+  <!-- CAPA 2 -->
+  <div class="layer L2">
+    <div class="layer-head">
+      <div class="layer-title">CAPA 2 · LÓGICA DE NEGOCIO Y MOTOR DEEP LEARNING (Backend — UD6 a UD9, PyTorch)</div>
+      <div class="layer-meta"><b>/backend</b> · <b>/experiments</b></div>
+    </div>
+    <div class="row c5">
+      <div class="box ud6">
+        <h3>UD6 · CNN desde Cero</h3>
+        <div class="who">Integrante 1</div>
+        <p>CNN compacta tipo VGG/ResNet con BatchNorm. Matriz de confusión, Recall/Macro-F1 y mapas Grad-CAM.</p>
+      </div>
+      <div class="box ud7">
+        <h3>UD7 · Transfer &amp; PEFT</h3>
+        <div class="who">Integrante 2</div>
+        <p>ResNet50 / ViT-Small (timm), descongelación gradual + LoRA. % de parámetros entrenables vs. Recall.</p>
+      </div>
+      <div class="box ud8">
+        <h3>UD8 · Latente / Generativo</h3>
+        <div class="who">Integrante 3</div>
+        <p>VAE convolucional o cGAN ligera para aumentar clases minoritarias. Error de reconstrucción y t-SNE/UMAP.</p>
+      </div>
+      <div class="box ud9">
+        <h3>UD9 · Secuencias</h3>
+        <div class="who">Integrante 4</div>
+        <p>RNN vs. LSTM vs. GRU 1D sobre latidos ECG de MIT-BIH (5 clases). F1 por clase.</p>
+      </div>
+      <div class="box orq">
+        <h3>Orquestador · Fusión Tardía</h3>
+        <div class="who">Integrante 5 (UD10)</div>
+        <p>Combina la salida visual y la secuencial en un score académico de triaje. Devuelve DTOs/JSON limpios.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="link a2"><span class="arrow">⇅</span><span>Capa de repositorio / acceso a datos: <span class="mono">get_data.py</span>, DataLoaders sin leakage, checkpoints <span class="mono">.pt</span> / adaptadores LoRA</span></div>
+
+  <!-- CAPA 1 -->
+  <div class="layer L1">
+    <div class="layer-head">
+      <div class="layer-title">CAPA 1 · DATOS Y PERSISTENCIA (Open Data, Splits Anti-Leakage y Artefactos)</div>
+      <div class="layer-meta"><b>/data</b> · <b>/models</b> · Responsable: Integrante 1 (apoyo de Integrante 4 en series)</div>
+    </div>
+    <div class="row c3">
+      <div class="box">
+        <h3>Open Data Reproducible</h3>
+        <div class="who">≤ 300 MB · SEED = 42</div>
+        <p>MedMNIST v2 – PneumoniaMNIST 64×64 (CC BY 4.0) y MIT-BIH Arrhythmia de PhysioNet (ODC-By 1.0). Descarga con <span class="mono">get_data.py</span>.</p>
+      </div>
+      <div class="box">
+        <h3>Splits y Control de Leakage</h3>
+        <div class="who">manifest.csv con fuente y licencia</div>
+        <p>Imágenes: splits oficiales estratificados antes de cualquier augmentation. ECG: partición por registro (un paciente nunca en train y test) y cronológica 70/15/15; scaler ajustado solo con train.</p>
+      </div>
+      <div class="box">
+        <h3>Registro de Modelos y Experimentos</h3>
+        <div class="who">models/ · manifest_models.json</div>
+        <p>Pesos de la CNN, LoRA, VAE/cGAN y RNN/LSTM/GRU; enlaces de descarga si exceden el límite; CSV de ablación.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Universidad Tecnológica Centroamericana · Redes Neuronales y Aprendizaje Profundo · Hito 1 — Diseño 3 Capas + Open Data</div>
+</body>
+</html>

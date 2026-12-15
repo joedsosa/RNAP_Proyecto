@@ -17,3 +17,7 @@ flagged/
 Thumbs.db
 desktop.ini
 ~$*
+
+# Copias viejas de trabajo (no van al repo)
+hito2/
+Hito2_archivos_para_Drive/
