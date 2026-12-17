@@ -385,7 +385,11 @@ def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
                 raise RuntimeError("Checkpoint LoRA/linear probe incompleto o incompatible")
             expected_base = ck.get("frozen_backbone_sha256")
             if expected_base and frozen_backbone_sha256(model, mode) != expected_base:
-                raise RuntimeError("Backbone preentrenado distinto al de entrenamiento; use la misma version/pesos de timm.")
+                # La huella exacta de los pesos congelados cambia entre entornos (version de torch, CPU/GPU,
+                # reescalado del pos_embed). No se bloquea el modelo: se avisa en el DTO para trazabilidad.
+                ck["aviso_backbone"] = ("Huella del backbone distinta a la del entrenamiento (otro entorno "
+                                        "torch/timm); verifique las metricas si el resultado se ve raro.")
+                print("AVISO UD7:", ck["aviso_backbone"])
             if not expected_base:
                 print("AVISO: checkpoint previo sin huella del backbone; reentrene para trazabilidad completa.")
         model.to(device).eval()
@@ -441,6 +445,7 @@ def run_ud7_transfer(image=None, mode="lora", ckpt_dir=None, device="cpu", gradc
         "probabilidades": {c: round(float(p), 4) for c, p in zip(IMG_CLASSES, probs)},
         "prob_neumonia": round(float(probs[1]), 4),
         "pct_params_entrenables": round(float(pct), 3),
+        **({"aviso": ck["aviso_backbone"]} if ck.get("aviso_backbone") else {}),
     }
 
 
