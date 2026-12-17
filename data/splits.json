@@ -19,6 +19,7 @@
       124,
       200,
       201,
+      202,
       203,
       207,
       209,
@@ -36,7 +37,6 @@
     "val": [
       109,
       113,
-      202,
       205,
       219,
       223,
@@ -58,5 +58,6 @@
     107,
     217
   ],
-  "criterion": "split por registro (paciente), ~70/15/15; sin normalizar: los scalers se ajustan SOLO sobre train en la capa de modelos (UD9)"
+  "criterion": "split por registro (paciente), ~70/15/15; los registros 201 y 202 son del mismo paciente y van juntos en train; sin normalizar: los scalers se ajustan SOLO sobre train en la capa de modelos (UD9)",
+  "correccion": "202 movido de val a train (mismo paciente que 201); reparto original: intento 2667"
 }
