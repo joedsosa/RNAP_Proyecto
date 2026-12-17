@@ -1,4 +1,4 @@
 Unidad,Modelo,Params_Entrenables,Pct_Params_Entrenables,Tiempo_Entreno_s,Metrica_Test_Nombre,Metrica_Test_Valor
-UD7_Transfer,ViT_Linear_Probe,386,0.007,10.7,Macro_F1_Test,0.8165
-UD7_Transfer,ViT_Full_FT_Gradual,5496578,100.0,24.64,Macro_F1_Test,0.9141
-UD7_PEFT,ViT_LoRA,110978,1.979,26.14,Macro_F1_Test,0.8832
+UD7_Transfer,ViT_Linear_Probe,386,0.007,9.4,Macro_F1_Test,0.8165
+UD7_Transfer,ViT_Full_FT_Gradual,5496578,100.0,23.12,Macro_F1_Test,0.9406
+UD7_PEFT,ViT_LoRA,110978,1.979,24.08,Macro_F1_Test,0.8832

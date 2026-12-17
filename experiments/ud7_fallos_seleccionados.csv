@@ -1,0 +1,4 @@
+modelo_corto,modelo,indice_test,real,prediccion,tipo,p_neumonia,confianza
+LoRA,ViT_LoRA,589,neumonia,normal,FN,0.4502607583999634,0.5497392416000366
+LoRA,ViT_LoRA,103,normal,neumonia,FP,0.9998277425765991,0.9998277425765991
+LoRA,ViT_LoRA,67,normal,neumonia,FP,0.9998010993003845,0.9998010993003845
