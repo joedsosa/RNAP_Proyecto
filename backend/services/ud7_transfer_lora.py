@@ -29,9 +29,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, recall_score
 
-from backend.services.common import (dataset_fingerprint, verify_checkpoint, IMG_CLASSES, SEED, audit_image_splits, get_device, image_to_tensor,
-                                     load_pneumonia, project_root, register_checkpoint, set_seed,
-                                     upsert_ablation)
+from backend.services.common import (IMG_CLASSES, SEED, get_device, image_to_tensor,
+                                     project_root, set_seed, upsert_ablation)
+from backend.services.ud7_integrity import (dataset_fingerprint, verify_checkpoint,
+    load_pneumonia, register_checkpoint, audit_image_splits, audit_report, METHOD)
+
 
 BACKBONE = "vit_tiny_patch16_224"
 INPUT_SIZE = 112                 # las imagenes de 64x64 se reescalan a 112x112 (7x7 parches de 16 px)
@@ -260,7 +262,7 @@ def save_checkpoint(model, mode, test_m, ckpt_dir=None):
         sd = {k: v for k, v in sd.items() if k.startswith("head.")}
     path = ckpt_dir / f"ud7_{mode}.pt"
     torch.save({"state_dict": sd, "mode": mode, "backbone": BACKBONE, "input_size": INPUT_SIZE,
-                "classes": IMG_CLASSES, "lora_r": 8, "lora_alpha": 16.0, "test_metrics": test_m, "dataset_sha256": dataset_fingerprint("UD7"),
+                "classes": IMG_CLASSES, "lora_r": 8, "lora_alpha": 16.0, "test_metrics": test_m, "dataset_sha256": dataset_fingerprint("UD7"), "dataset_fingerprint_method": METHOD,
                 "frozen_backbone_sha256": frozen_backbone_sha256(model, mode) if mode != "full_ft" else None}, path)
     return path
 
@@ -320,7 +322,7 @@ def run_experiments(epochs=8, modes=MODES):
     device = get_device()
     print(f"Dispositivo: {device}")
     data = load_pneumonia()
-    audit = audit_image_splits(data)
+    audit = audit_report()
     print("Auditoria de splits:", json.dumps(audit))
     (exp / "ud7_auditoria_splits.json").write_text(json.dumps(audit, indent=2), encoding="utf-8")
 
