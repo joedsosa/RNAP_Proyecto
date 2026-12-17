@@ -3,24 +3,24 @@
   "epochs_cnn": 20,
   "epochs_cvae": 25,
   "clase_minoritaria": 0,
-  "imagenes_sinteticas": 2270,
+  "imagenes_sinteticas": 2280,
   "distribucion_original": [
     1214,
-    3484
+    3494
   ],
   "distribucion_aumentada": [
-    3484,
-    3484
+    3494,
+    3494
   ],
   "sin_cvae": {
-    "acc": 0.9407051282051282,
-    "macro_f1": 0.9345754402867709,
+    "acc": 0.9358974358974359,
+    "macro_f1": 0.9290384943424119,
     "recall_neumonia": 0.9974358974358974,
-    "recall_normal": 0.8461538461538461,
+    "recall_normal": 0.8333333333333334,
     "confusion": [
       [
-        198,
-        36
+        195,
+        39
       ],
       [
         1,
@@ -29,18 +29,18 @@
     ]
   },
   "con_cvae": {
-    "acc": 0.9038461538461539,
-    "macro_f1": 0.8912992985553025,
-    "recall_neumonia": 0.9948717948717949,
-    "recall_normal": 0.7521367521367521,
+    "acc": 0.9022435897435898,
+    "macro_f1": 0.8887950754775963,
+    "recall_neumonia": 1.0,
+    "recall_normal": 0.7393162393162394,
     "confusion": [
       [
-        176,
-        58
+        173,
+        61
       ],
       [
-        2,
-        388
+        0,
+        390
       ]
     ]
   }
