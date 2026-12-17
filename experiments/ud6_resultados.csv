@@ -1,2 +1,2 @@
 modelo,mejor_epoca,params_entrenables,pct_params_entrenables,t_epoca_s,t_total_s,val_macro_f1,test_acc,test_macro_f1,test_recall_neumonia,test_recall_normal
-CNN_Propia_ResNetLigera,18,1226338,100.0,3.92,78.44,0.9675,0.9071,0.8949,0.9974,0.7564
+CNN_Propia_ResNetLigera,17,1226338,100.0,3.59,71.9,0.9652,0.9263,0.9178,0.9974,0.8077

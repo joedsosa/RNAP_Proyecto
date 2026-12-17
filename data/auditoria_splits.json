@@ -1,8 +1,23 @@
 {
-  "imagenes_repetidas": {
+  "imagenes_repetidas_split_oficial": {
     "train_val": 8,
     "train_test": 0,
     "val_test": 0
+  },
+  "imagenes_eliminadas_por_split": {
+    "train": 0,
+    "val": 8,
+    "test": 0
+  },
+  "imagenes_repetidas": {
+    "train_val": 0,
+    "train_test": 0,
+    "val_test": 0
+  },
+  "n_imagenes_tras_limpieza": {
+    "train": 4708,
+    "val": 516,
+    "test": 624
   },
   "pacientes_compartidos_ecg": {
     "train_val": 0,
@@ -60,5 +75,17 @@
       221,
       232
     ]
-  }
+  },
+  "mismo_paciente_en_splits_distintos": [
+    {
+      "registros": [
+        201,
+        202
+      ],
+      "splits": [
+        "train",
+        "val"
+      ]
+    }
+  ]
 }
