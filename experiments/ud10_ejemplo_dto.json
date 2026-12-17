@@ -22,7 +22,8 @@
         "neumonia": 0.9999
       },
       "prob_neumonia": 0.9999,
-      "pct_params_entrenables": 1.979
+      "pct_params_entrenables": 1.979,
+      "aviso": "Huella del backbone distinta a la del entrenamiento (otro entorno torch/timm); verifique las metricas si el resultado se ve raro."
     },
     "ud8_latente": {
       "unidad": "UD8",
@@ -64,6 +65,6 @@
       "Prototipo de uso estrictamente academico. No realiza diagnostico medico."
     ]
   },
-  "latencia_ms": 18.4,
-  "dispositivo": "cuda"
+  "latencia_ms": 44.7,
+  "dispositivo": "cpu"
 }

@@ -140,9 +140,35 @@ def tabla_ablacion():
 
 
 def figuras():
-    nombres = ["ud7_curvas", "ud7_confusion", "ud8_reconstrucciones", "ud8_generadas_cvae", "ud8_tsne_latente",
+    nombres = ["ud6_curvas", "ud6_confusion", "ud6_gradcam", "ud7_curvas", "ud7_confusion", "ud8_curvas",
+               "ud8_reconstrucciones", "ud8_generadas_cvae", "ud8_tsne_latente", "ud8_augmentation/comparacion",
                "ud9_curvas", "ud9_confusion"]
     return [(str(EXP / f"{n}.png"), n) for n in nombres if (EXP / f"{n}.png").exists()]
+
+
+def casos_fallo():
+    """Lee los casos de fallo ya calculados por experiments/ud10_casos_fallo.py (no carga modelos)."""
+    p = EXP / "ud10_casos_fallo.csv"
+    tabla = (pd.read_csv(p)[["caso", "tipo", "indice_test", "real", "score", "nivel", "nivel_esperado", "detalle"]]
+             if p.exists() else pd.DataFrame({"aviso": ["Corra: python experiments/ud10_casos_fallo.py"]}))
+    imgs = [(str(EXP / f), t) for f, t in [("ud10_casos_fallo.png", "Sistema completo: 3 casos de fallo"),
+                                          ("ud7_fallos_gradcam.png", "UD7: fallos del ViT con Grad-CAM")]
+            if (EXP / f).exists()]
+    return tabla, imgs
+
+
+TEXTO_FALLOS = """
+**Caso 1 - Falso positivo visual (test #103).** Una radiografia normal recibe P(neumonia) cercana a 1.0 en la CNN (UD6)
+y en el ViT (UD7). El Grad-CAM se concentra en el borde superior (zona de clavículas y cuello) y en un punto de la base,
+no en un patron pulmonar difuso: el modelo usa pistas que no tienen que ver con la enfermedad. Resultado: MEDIO en vez de BAJO.
+
+**Caso 2 - Arritmia no detectada (latido S).** La GRU (UD9) clasifica el latido supraventricular como normal con
+P(N) = 0.995. Pasa con casi todos los latidos S de test: hay muy pocos en entrenamiento y su forma es parecida a la de
+un latido normal (la diferencia esta en el ritmo, que una ventana de un solo latido no ve). Resultado: BAJO.
+
+**Caso 3 - La regla de fusion diluye una neumonia segura.** Con riesgo visual 1.0 y ECG normal, el score maximo es
+0.6 x 1.0 = 0.60: la regla nunca llega a ALTO si el ECG es normal. Es un fallo de diseño, no de un modelo.
+"""
 
 
 # ------------------------------------------------------------------ interfaz
@@ -177,6 +203,14 @@ with gr.Blocks(title="RNAP Equipo 3 - Triaje academico") as demo:
         galeria = gr.Gallery(value=figuras, columns=2, height="auto", label="Curvas y visualizaciones")
         gr.Button("Actualizar").click(lambda: (tabla_ablacion(), figuras()), None, [tabla, galeria])
 
+    with gr.Tab("Casos de fallo"):
+        gr.Markdown("Tres fallos reales del sistema completo sobre datos de prueba "
+                    "(generados con experiments/ud10_casos_fallo.py).")
+        tabla_f = gr.Dataframe(interactive=False)
+        gal_f = gr.Gallery(columns=1, height="auto", label="Figuras de los fallos")
+        gr.Markdown(TEXTO_FALLOS)
+        demo.load(casos_fallo, None, [tabla_f, gal_f])
+
     with gr.Tab("Uso responsable"):
         gr.Markdown(
             "### Auditoria etica (resumen)\n"
@@ -185,7 +219,9 @@ with gr.Blocks(title="RNAP Equipo 3 - Triaje academico") as demo:
             "- **Datos:** PneumoniaMNIST (pediatrico, un solo hospital) y MIT-BIH (48 registros): pueden no "
             "representar a otras poblaciones.\n"
             "- **Clases raras del ECG (S y F):** casi no se detectan por la poca cantidad de ejemplos.\n"
-            "- **Imagenes atipicas:** el autoencoder (UD8) avisa cuando la imagen no se parece a las de entrenamiento.\n")
+            "- **Imagenes atipicas:** el autoencoder (UD8) avisa cuando la imagen no se parece a las de entrenamiento.\n"
+            "- **Regla de fusion:** con ECG normal el score maximo es 0.6, asi que una neumonia segura queda en 'medio'.\n\n"
+            "La auditoria completa esta en docs/auditoria_etica.md y en el Manual de Usuario.\n")
 
 if __name__ == "__main__":
     import os
