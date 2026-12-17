@@ -1,0 +1,47 @@
+{
+  "seed": 42,
+  "epochs_cnn": 20,
+  "epochs_cvae": 25,
+  "clase_minoritaria": 0,
+  "imagenes_sinteticas": 2270,
+  "distribucion_original": [
+    1214,
+    3484
+  ],
+  "distribucion_aumentada": [
+    3484,
+    3484
+  ],
+  "sin_cvae": {
+    "acc": 0.9407051282051282,
+    "macro_f1": 0.9345754402867709,
+    "recall_neumonia": 0.9974358974358974,
+    "recall_normal": 0.8461538461538461,
+    "confusion": [
+      [
+        198,
+        36
+      ],
+      [
+        1,
+        389
+      ]
+    ]
+  },
+  "con_cvae": {
+    "acc": 0.9038461538461539,
+    "macro_f1": 0.8912992985553025,
+    "recall_neumonia": 0.9948717948717949,
+    "recall_normal": 0.7521367521367521,
+    "confusion": [
+      [
+        176,
+        58
+      ],
+      [
+        2,
+        388
+      ]
+    ]
+  }
+}
