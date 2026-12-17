@@ -1,2 +1,0 @@
-unidad,modelo,params_totales,params_entrenables,pct_entrenable,tiempo_epoca_s,val_macro_f1,test_macro_f1,test_acc,test_balanced_acc,test_recall_melanoma,seed
-UD6,"CNN propia (ResNet ligera, desde cero)",2796839,2796839,100.0,10.51,0.6128,0.5662,0.7603,0.6132,0.5449,42

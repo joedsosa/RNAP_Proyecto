@@ -8,11 +8,15 @@ Que hace:
      (PhysioNet, ODC-By 1.0):
        - derivacion MLII, ventanas de 187 muestras (~0.52 s a 360 Hz) centradas en cada pico R anotado;
        - clases AAMI: N, S, V, F (la clase Q y los registros con marcapasos 102/104/107/217 se descartan);
-       - particion POR REGISTRO (paciente) 70/15/15 con SEED = 42: ningun paciente aparece en dos splits;
+       - particion POR REGISTRO (paciente) 70/15/15: el reparto de registros se lee de data/splits.json (fuente de
+         verdad, el mismo con el que se entreno UD9); solo si ese archivo no existe se sortea con SEED = 42;
        - dentro de cada split los latidos quedan en orden cronologico;
        - se guardan en mV SIN normalizar: el scaler se ajusta solo con train en la Capa 2 (UD9).
      Si el archivo ya existe NO se sobrescribe (UD9 ya esta entrenado con el); use --rehacer-ecg para regenerarlo.
-  3. Auditoria anti-leakage: imagenes repetidas entre splits y pacientes compartidos entre splits.
+     Los splits oficiales traen imagenes IDENTICAS en train y val: se quitan de val (train no se toca).
+     La misma limpieza la aplica backend/services/common.py::load_pneumonia al cargar los datos.
+  3. Auditoria anti-leakage: imagenes repetidas entre splits (antes y despues de la limpieza) y pacientes
+     compartidos entre splits (incluye el aviso de registros que son del mismo paciente).
   4. Escribe data/manifest.csv (fuente, licencia, split, tamano y etiquetas de cada dataset) y revisa la cuota.
 
 Uso (desde la raiz del proyecto):
@@ -38,8 +42,11 @@ IMG_FILE = VISION_DIR / "pneumoniamnist_64.npz"
 IMG_URL = "https://zenodo.org/records/10519652/files/pneumoniamnist_64.npz?download=1"
 IMG_MD5 = "8f4eceb4ccffa70c672198ea285246c6"
 ECG_FILE = ECG_DIR / "mitbih_beats_187.npz"
+SPLITS_JSON = DATA / "splits.json"
 
 IMG_CLASSES = ["normal", "neumonia"]
+SPLITS = ["train", "val", "test"]
+SAME_PATIENT = [(201, 202)]   # segun la documentacion de MIT-BIH, 201 y 202 son del mismo paciente
 ECG_CLASSES = ["N", "S", "V", "F"]
 AAMI = {**{s: "N" for s in "NLRej"}, **{s: "S" for s in "AaJS"}, **{s: "V" for s in "VE"}, "F": "F"}
 MITBIH_RECORDS = [100, 101, 103, 105, 106, 108, 109, 111, 112, 113, 114, 115, 116, 117, 118, 119, 121, 122,
@@ -79,6 +86,30 @@ def get_images():
 
 
 # ------------------------------------------------------------------ 2. series ECG
+def ecg_split_records():
+    """Reparto de registros MIT-BIH por split.
+
+    Fuente de verdad: data/splits.json (el reparto auditado, con el que se entreno UD9). Asi una instalacion limpia
+    reconstruye EXACTAMENTE los mismos splits. Solo si no existe se sortea con SEED = 42 y se guarda en ese archivo.
+    """
+    if SPLITS_JSON.exists():
+        rec = json.loads(SPLITS_JSON.read_text(encoding="utf-8"))["ecg_records"]
+        allr = [r for s in SPLITS for r in rec[s]]
+        if len(set(allr)) != len(allr) or sorted(allr) != sorted(MITBIH_RECORDS):
+            raise AssertionError("data/splits.json no coincide con los 44 registros de MIT-BIH (o repite registros)")
+        print("[ecg] reparto de registros leido de data/splits.json")
+        return {s: sorted(rec[s]) for s in SPLITS}
+    rng = np.random.RandomState(SEED)
+    recs = list(MITBIH_RECORDS)
+    rng.shuffle(recs)
+    n_tr, n_va = round(len(recs) * 0.70), round(len(recs) * 0.15)
+    split_recs = {"train": sorted(recs[:n_tr]), "val": sorted(recs[n_tr:n_tr + n_va]), "test": sorted(recs[n_tr + n_va:])}
+    SPLITS_JSON.write_text(json.dumps({"ecg_records": split_recs, "criterion": "split por registro, shuffle SEED=42"},
+                                      indent=2), encoding="utf-8")
+    print("[ecg] reparto de registros sorteado con SEED=42 y guardado en data/splits.json")
+    return split_recs
+
+
 def get_series(rehacer=False):
     ECG_DIR.mkdir(parents=True, exist_ok=True)
     if ECG_FILE.exists() and not rehacer:
@@ -86,11 +117,7 @@ def get_series(rehacer=False):
         return
     import wfdb  # pip install wfdb
 
-    rng = np.random.RandomState(SEED)
-    recs = list(MITBIH_RECORDS)
-    rng.shuffle(recs)
-    n_tr, n_va = round(len(recs) * 0.70), round(len(recs) * 0.15)
-    split_recs = {"train": sorted(recs[:n_tr]), "val": sorted(recs[n_tr:n_tr + n_va]), "test": sorted(recs[n_tr + n_va:])}
+    split_recs = ecg_split_records()
 
     tmp = Path(tempfile.mkdtemp(prefix="mitbih_"))          # los crudos (~100 MB) NO se guardan en /data
     try:
@@ -122,13 +149,36 @@ def get_series(rehacer=False):
 
 
 # ------------------------------------------------------------------ 3. auditoria anti-leakage
+def duplicate_indices(d):
+    """Indices, por split, de imagenes identicas a las de un split anterior (orden train -> val -> test).
+
+    Train nunca se toca. Es la misma regla que backend/services/common.py::drop_cross_split_duplicates.
+    """
+    seen, drop = set(), {}
+    for s in SPLITS:
+        hs = [hashlib.md5(a.tobytes()).hexdigest() for a in d[f"{s}_images"]]
+        drop[s] = [i for i, h in enumerate(hs) if h in seen]
+        seen.update(hs)
+    return drop
+
+
+def _overlaps(d, drop):
+    """Imagenes repetidas entre pares de splits, ignorando las filas en `drop`."""
+    h = {s: {hashlib.md5(a.tobytes()).hexdigest() for i, a in enumerate(d[f"{s}_images"]) if i not in set(drop.get(s, []))}
+         for s in SPLITS}
+    return {"train_val": len(h["train"] & h["val"]), "train_test": len(h["train"] & h["test"]),
+            "val_test": len(h["val"] & h["test"])}
+
+
 def audit():
     rep = {}
     if IMG_FILE.exists():
         d = np.load(IMG_FILE)
-        h = {s: {hashlib.md5(a.tobytes()).hexdigest() for a in d[f"{s}_images"]} for s in ["train", "val", "test"]}
-        rep["imagenes_repetidas"] = {"train_val": len(h["train"] & h["val"]), "train_test": len(h["train"] & h["test"]),
-                                     "val_test": len(h["val"] & h["test"])}
+        drop = duplicate_indices(d)
+        rep["imagenes_repetidas_split_oficial"] = _overlaps(d, {})
+        rep["imagenes_eliminadas_por_split"] = {s: len(drop[s]) for s in SPLITS}
+        rep["imagenes_repetidas"] = _overlaps(d, drop)          # tras la limpieza: debe ser 0
+        rep["n_imagenes_tras_limpieza"] = {s: int(len(d[f"{s}_labels"]) - len(drop[s])) for s in SPLITS}
     if ECG_FILE.exists():
         d = np.load(ECG_FILE)
         r = {s: set(np.unique(d[f"rec_{s}"]).tolist()) for s in ["train", "val", "test"]}
@@ -136,11 +186,19 @@ def audit():
                                             "train_test": len(r["train"] & r["test"]),
                                             "val_test": len(r["val"] & r["test"])}
         rep["registros_por_split_ecg"] = {s: sorted(v) for s, v in r.items()}
+        mismo = []
+        for grp in SAME_PATIENT:
+            where = sorted({s for s in r if any(x in r[s] for x in grp)})
+            if len(where) > 1:
+                mismo.append({"registros": list(grp), "splits": where})
+        rep["mismo_paciente_en_splits_distintos"] = mismo
+        if mismo:
+            print(f"  AVISO: registros del mismo paciente repartidos en splits distintos: {mismo}")
     print("[auditoria]", json.dumps(rep))
     if any(rep.get("pacientes_compartidos_ecg", {}).values()):
         raise AssertionError("FUGA: hay pacientes del ECG en mas de un split")
-    if rep.get("imagenes_repetidas", {}).get("train_test") or rep.get("imagenes_repetidas", {}).get("val_test"):
-        print("  AVISO: hay imagenes de test repetidas en train/val")
+    if any(rep.get("imagenes_repetidas", {}).values()):
+        raise AssertionError("FUGA: quedan imagenes repetidas entre splits despues de la limpieza")
     (DATA / "auditoria_splits.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
     return rep
 
@@ -152,8 +210,14 @@ def write_manifest():
     rows = []
     if IMG_FILE.exists():
         d = np.load(IMG_FILE)
+        drop = duplicate_indices(d)
         for s in ["train", "val", "test"]:
             y = d[f"{s}_labels"].reshape(-1)
+            keep = np.ones(len(y), dtype=bool)
+            keep[drop[s]] = False
+            y = y[keep]
+            limpieza = (f"; limpieza anti-leakage: {len(drop[s])} imagenes repetidas en un split anterior eliminadas"
+                        if drop[s] else "")
             rows.append({
                 "ruta": "data/vision/pneumoniamnist_64.npz", "modalidad": "imagen", "split": s,
                 "tamano_kb": round(IMG_FILE.stat().st_size / 1024, 1),
@@ -162,7 +226,7 @@ def write_manifest():
                 "ground_truth": "etiquetas oficiales: 0 = normal, 1 = neumonia",
                 "dataset": "PneumoniaMNIST", "n_muestras": int(len(y)),
                 "distribucion_clases": json.dumps({c: int((y == k).sum()) for k, c in enumerate(IMG_CLASSES)}),
-                "notas": "split oficial estratificado; augmentation solo sobre train en Capa 2; MD5 " + IMG_MD5,
+                "notas": "split oficial estratificado; augmentation solo sobre train en Capa 2; MD5 " + IMG_MD5 + limpieza,
             })
     if ECG_FILE.exists():
         d = np.load(ECG_FILE)
