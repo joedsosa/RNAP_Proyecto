@@ -17,6 +17,7 @@ Contrato con el orquestador (RNAPBackendService):
 Uso (desde la raiz del proyecto):  python -m backend.services.ud7_transfer_lora --epochs 8
 """
 import argparse
+import hashlib
 import json
 import math
 import time
@@ -28,7 +29,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, recall_score
 
-from backend.services.common import (IMG_CLASSES, SEED, audit_image_splits, get_device, image_to_tensor,
+from backend.services.common import (dataset_fingerprint, verify_checkpoint, IMG_CLASSES, SEED, audit_image_splits, get_device, image_to_tensor,
                                      load_pneumonia, project_root, register_checkpoint, set_seed,
                                      upsert_ablation)
 
@@ -158,6 +159,8 @@ def evaluate(model, X, y, device):
 # ------------------------------------------------------------------ entrenamiento
 def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbose=True):
     """Entrena una estrategia. Elige el mejor epoch por Macro-F1 en VALIDACION; test se evalua una sola vez."""
+    if epochs < 1 or (mode == "full_ft" and epochs < 3):
+        raise ValueError("Fine-Tuning gradual requiere al menos tres epocas")
     device = device or get_device()
     set_seed(SEED)
     model = build_model(mode).to(device)
@@ -233,6 +236,19 @@ def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbos
     return model, hist, test_m, summary
 
 
+def frozen_backbone_sha256(model, mode):
+    """Huella de los pesos congelados que NO viajan en los adaptadores LoRA."""
+    h = hashlib.sha256()
+    for name, value in sorted(model.state_dict().items()):
+        if name.startswith("head.") or (mode == "lora" and "lora_" in name):
+            continue
+        h.update(name.encode())
+        h.update(str(value.dtype).encode())
+        h.update(str(tuple(value.shape)).encode())
+        h.update(value.detach().cpu().contiguous().view(-1).view(torch.uint8).numpy().tobytes())
+    return h.hexdigest()
+
+
 def save_checkpoint(model, mode, test_m, ckpt_dir=None):
     """full_ft guarda el modelo completo; lora guarda SOLO adaptadores + cabeza; linear_probe solo la cabeza."""
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
@@ -244,7 +260,8 @@ def save_checkpoint(model, mode, test_m, ckpt_dir=None):
         sd = {k: v for k, v in sd.items() if k.startswith("head.")}
     path = ckpt_dir / f"ud7_{mode}.pt"
     torch.save({"state_dict": sd, "mode": mode, "backbone": BACKBONE, "input_size": INPUT_SIZE,
-                "classes": IMG_CLASSES, "lora_r": 8, "lora_alpha": 16.0, "test_metrics": test_m}, path)
+                "classes": IMG_CLASSES, "lora_r": 8, "lora_alpha": 16.0, "test_metrics": test_m, "dataset_sha256": dataset_fingerprint("UD7"),
+                "frozen_backbone_sha256": frozen_backbone_sha256(model, mode) if mode != "full_ft" else None}, path)
     return path
 
 
@@ -311,6 +328,7 @@ def run_experiments(epochs=8, modes=MODES):
     for mode in modes:
         model, hist, test_m, summ = train_mode(mode, data, epochs=epochs, device=device)
         path = save_checkpoint(model, mode, test_m)
+        summ["dataset_sha256"] = dataset_fingerprint("UD7")
         register_checkpoint(f"ud7_{mode}", str(path.relative_to(root)), "UD7",
                             f"{BACKBONE} preentrenado (ImageNet) - estrategia {mode}"
                             + (" (solo adaptadores LoRA + cabeza; requiere el backbone preentrenado de timm)" if mode == "lora" else ""),
@@ -332,6 +350,13 @@ def run_experiments(epochs=8, modes=MODES):
     plot_curves(histories, exp / "ud7_curvas.png")
     plot_confusions(tests, exp / "ud7_confusion.png")
     (exp / "ud7_historial.json").write_text(json.dumps(histories, indent=2), encoding="utf-8")
+    import timm
+    (exp / "ud7_entorno.json").write_text(json.dumps({
+        "torch": str(torch.__version__), "timm": str(timm.__version__), "device": device,
+        "gpu": torch.cuda.get_device_name(0) if device == "cuda" else None,
+        "seed": SEED, "dataset_sha256": dataset_fingerprint("UD7"),
+        "backbone": BACKBONE, "input_size": INPUT_SIZE
+    }, indent=2), encoding="utf-8")
     print("\nListo. Archivos en experiments/: ud7_resultados.csv, ud7_curvas.png, ud7_confusion.png")
     return pd.DataFrame(summaries)
 
@@ -348,9 +373,19 @@ def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
         if not path.exists():
             raise FileNotFoundError(f"No existe {path}. Entrene UD7 primero: python -m backend.services.ud7_transfer_lora")
         ck = torch.load(path, map_location="cpu", weights_only=True)
+        verify_checkpoint(ck, "UD7")
         # full_ft trae todos los pesos; lora y linear_probe necesitan el backbone preentrenado de timm
         model = build_model(mode, pretrained=(mode != "full_ft"), r=ck.get("lora_r", 8), alpha=ck.get("lora_alpha", 16.0))
-        missing = model.load_state_dict(ck["state_dict"], strict=(mode == "full_ft"))
+        incompatible = model.load_state_dict(ck["state_dict"], strict=(mode == "full_ft"))
+        if mode != "full_ft":
+            expected = {k for k in model.state_dict() if k.startswith("head.") or (mode == "lora" and "lora_" in k)}
+            if set(ck["state_dict"]) != expected or incompatible.unexpected_keys:
+                raise RuntimeError("Checkpoint LoRA/linear probe incompleto o incompatible")
+            expected_base = ck.get("frozen_backbone_sha256")
+            if expected_base and frozen_backbone_sha256(model, mode) != expected_base:
+                raise RuntimeError("Backbone preentrenado distinto al de entrenamiento; use la misma version/pesos de timm.")
+            if not expected_base:
+                print("AVISO: checkpoint previo sin huella del backbone; reentrene para trazabilidad completa.")
         model.to(device).eval()
         _CACHE[key] = (model, ck)
     return _CACHE[key]
