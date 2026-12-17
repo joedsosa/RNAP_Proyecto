@@ -7,7 +7,7 @@
       "tamano_MB": 4.71,
       "descripcion": "CNN residual ligera entrenada desde cero (BatchNorm + Dropout) con Grad-CAM",
       "metricas_test": {
-        "macro_f1": 0.8949,
+        "macro_f1": 0.9178,
         "recall_neumonia": 0.9974
       },
       "seed": 42

@@ -1,8 +1,9 @@
 """backend/services/common.py - Utilidades compartidas de Capa 2 (acceso a datos de imagen y registro de artefactos).
 
 - load_pneumonia(): descarga PneumoniaMNIST (MedMNIST v2, CC BY 4.0) con sus SPLITS OFICIALES
-  train/val/test en data/vision/ y la devuelve como tensores. No hay augmentation aqui: cualquier
-  augmentation se aplica despues, solo sobre train.
+  train/val/test en data/vision/ y la devuelve como tensores. Los splits oficiales traen imagenes
+  repetidas entre train y val: se quitan de val (train no se toca). No hay augmentation aqui:
+  cualquier augmentation se aplica despues, solo sobre train.
 - audit_image_splits(): busca imagenes repetidas entre splits (control de leakage).
 - upsert_ablation(): actualiza experiments/ablation_summary.csv sin borrar las filas de otras unidades.
 - register_checkpoint(): registra cada checkpoint en models/manifest_models.json.
@@ -77,8 +78,34 @@ def _ensure_npz(root, size):
     return dest
 
 
-def load_pneumonia(size=IMG_SIZE, root=None):
-    """Devuelve {'train'|'val'|'test': (X[N,1,H,W] float32 en [0,1], y[N] int64)} con los splits oficiales."""
+def _md5_images(X):
+    arr = (X.numpy() * 255).round().astype(np.uint8)
+    return [hashlib.md5(a.tobytes()).hexdigest() for a in arr]
+
+
+def drop_cross_split_duplicates(data):
+    """Quita imagenes repetidas entre splits (anti-leakage), con el orden train -> val -> test.
+
+    Se conserva TRAIN completo y se eliminan de val (y de test, si hubiera) las imagenes identicas a las de
+    un split anterior. Asi el entrenamiento no cambia y la validacion/prueba quedan limpias.
+    Devuelve (data_limpia, {'train': 0, 'val': n_quitadas, 'test': n_quitadas}).
+    """
+    seen, removed, out = set(), {}, {}
+    for split in ["train", "val", "test"]:
+        X, y = data[split]
+        hs = _md5_images(X)
+        keep = torch.tensor([h not in seen for h in hs], dtype=torch.bool)
+        removed[split] = int((~keep).sum())
+        seen.update(hs)
+        out[split] = (X[keep], y[keep])
+    return out, removed
+
+
+def load_pneumonia(size=IMG_SIZE, root=None, dedup=True):
+    """Devuelve {'train'|'val'|'test': (X[N,1,H,W] float32 en [0,1], y[N] int64)} con los splits oficiales.
+
+    Con dedup=True (por defecto) se eliminan de val/test las imagenes repetidas en un split anterior.
+    """
     import medmnist
 
     root = Path(root) if root else project_root() / "data" / "vision"
@@ -90,6 +117,10 @@ def load_pneumonia(size=IMG_SIZE, root=None):
         X = torch.tensor(np.asarray(ds.imgs), dtype=torch.float32).unsqueeze(1) / 255.0
         y = torch.tensor(np.asarray(ds.labels).reshape(-1), dtype=torch.long)
         out[split] = (X, y)
+    if dedup:
+        out, removed = drop_cross_split_duplicates(out)
+        if any(removed.values()):
+            print(f"[datos] imagenes repetidas eliminadas (train se conserva completo): {removed}")
     return out
 
 

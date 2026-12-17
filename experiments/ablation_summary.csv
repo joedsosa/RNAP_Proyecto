@@ -7,4 +7,4 @@ UD7_Transfer,ViT_Full_FT_Gradual,5496578,100.0,24.64,Macro_F1_Test,0.9141
 UD7_PEFT,ViT_LoRA,110978,1.979,26.14,Macro_F1_Test,0.8832
 UD8_Latente,AE_Conv,1514577,100.0,32.03,PSNR_dB_Test,24.81
 UD8_Latente,CVAE_Conv,1589345,100.0,31.21,PSNR_dB_Test,23.92
-UD6_Vision,CNN_Propia_ResNetLigera,1226338,100.0,78.44,Macro_F1_Test,0.8949
+UD6_Vision,CNN_Propia_ResNetLigera,1226338,100.0,71.9,Macro_F1_Test,0.9178
