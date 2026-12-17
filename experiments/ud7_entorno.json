@@ -1,0 +1,10 @@
+{
+  "torch": "2.14.1+cu130",
+  "timm": "1.0.31",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "seed": 42,
+  "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+  "backbone": "vit_tiny_patch16_224",
+  "input_size": 112
+}

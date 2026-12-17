@@ -1,4 +1,4 @@
-modo,modelo,mejor_epoca,params_totales,params_entrenables,pct_params_entrenables,t_epoca_s,t_total_s,val_macro_f1,test_acc,test_macro_f1,test_recall_neumonia,test_recall_normal
-linear_probe,ViT_Linear_Probe,5,5496578,386,0.007,1.34,10.7,0.9137,0.8397,0.8165,0.9564,0.6453
-full_ft,ViT_Full_FT_Gradual,6,5496578,5496578,100.0,3.08,24.64,0.9778,0.9231,0.9141,0.9974,0.7991
-lora,ViT_LoRA,3,5607170,110978,1.979,3.27,26.14,0.9724,0.8974,0.8832,0.9974,0.7308
+modo,modelo,mejor_epoca,params_totales,params_entrenables,pct_params_entrenables,t_epoca_s,t_total_s,val_macro_f1,test_acc,test_macro_f1,test_recall_neumonia,test_recall_normal,dataset_sha256
+linear_probe,ViT_Linear_Probe,5,5496578,386,0.007,1.17,9.4,0.9132,0.8397,0.8165,0.9564,0.6453,6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19
+full_ft,ViT_Full_FT_Gradual,4,5496578,5496578,100.0,2.89,23.12,0.9754,0.9455,0.9406,0.9872,0.8761,6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19
+lora,ViT_LoRA,3,5607170,110978,1.979,3.01,24.08,0.9722,0.8974,0.8832,0.9974,0.7308,6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19

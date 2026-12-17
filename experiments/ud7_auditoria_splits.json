@@ -1,10 +1,10 @@
 {
-  "train_val": 8,
+  "train_val": 0,
   "train_test": 0,
   "val_test": 0,
   "n": {
     "train": 4708,
-    "val": 524,
+    "val": 516,
     "test": 624
   },
   "distribucion_clases": {
@@ -14,11 +14,19 @@
     ],
     "val": [
       135,
-      389
+      381
     ],
     "test": [
       234,
       390
     ]
-  }
+  },
+  "removidas_entre_splits": {
+    "test": 0,
+    "val": 0,
+    "train": 0
+  },
+  "alcance": "UD7 en memoria; no se modifican los NPZ de UD6",
+  "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+  "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
 }

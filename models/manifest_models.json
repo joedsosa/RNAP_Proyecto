@@ -19,10 +19,12 @@
       "tamano_MB": 21.02,
       "descripcion": "vit_tiny_patch16_224 preentrenado (ImageNet) - estrategia full_ft",
       "metricas_test": {
-        "macro_f1": 0.9141,
-        "recall_neumonia": 0.9974
+        "macro_f1": 0.9406,
+        "recall_neumonia": 0.9872
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud7_linear_probe",
@@ -34,7 +36,9 @@
         "macro_f1": 0.8165,
         "recall_neumonia": 0.9564
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud7_lora",
@@ -46,7 +50,9 @@
         "macro_f1": 0.8832,
         "recall_neumonia": 0.9974
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud8_ae",
