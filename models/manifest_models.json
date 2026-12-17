@@ -77,6 +77,42 @@
         "psnr_db": 23.92
       },
       "seed": 42
+    },
+    {
+      "nombre": "ud9_gru",
+      "unidad": "UD9",
+      "ruta": "models/ud9_gru.pt",
+      "tamano_MB": 0.15,
+      "descripcion": "GRU de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "metricas_test": {
+        "macro_f1": 0.4503,
+        "accuracy": 0.8539
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud9_lstm",
+      "unidad": "UD9",
+      "ruta": "models/ud9_lstm.pt",
+      "tamano_MB": 0.2,
+      "descripcion": "LSTM de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "metricas_test": {
+        "macro_f1": 0.4355,
+        "accuracy": 0.8463
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud9_rnn",
+      "unidad": "UD9",
+      "ruta": "models/ud9_rnn.pt",
+      "tamano_MB": 0.05,
+      "descripcion": "RNN de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "metricas_test": {
+        "macro_f1": 0.2247,
+        "accuracy": 0.7606
+      },
+      "seed": 42
     }
   ]
 }
