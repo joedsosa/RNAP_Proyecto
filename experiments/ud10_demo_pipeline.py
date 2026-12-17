@@ -1,17 +1,3 @@
-"""experiments/ud10_demo_pipeline.py - Prueba del orquestador RNAPBackendService (UD10) sobre escenarios emparejados.
-
-Como la imagen (PneumoniaMNIST) y el ECG (MIT-BIH) vienen de datasets distintos, se arman pares de prueba
-SOLO con datos de TEST, en 4 tipos de escenario (10 pares cada uno, SEED = 42):
-
-    imagen normal   + latido normal      -> se espera riesgo bajo
-    imagen normal   + latido arritmico
-    imagen neumonia + latido normal
-    imagen neumonia + latido arritmico   -> se espera riesgo alto
-
-Salidas en experiments/: ud10_escenarios_fusion.csv, ud10_resumen_fusion.csv y ud10_ejemplo_dto.json
-
-Uso (desde la raiz del proyecto):  python experiments/ud10_demo_pipeline.py
-"""
 import json
 import sys
 from pathlib import Path
@@ -19,17 +5,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from sklearn.metrics import roc_auc_score  # noqa: E402
+import numpy as np
+import pandas as pd
+from sklearn.metrics import roc_auc_score
 
-from backend.services.common import SEED, load_pneumonia  # noqa: E402
-from backend.services.pipeline import RNAPBackendService  # noqa: E402
+from backend.services.common import SEED, load_pneumonia
+from backend.services.pipeline import RNAPBackendService
 
 N_POR_ESCENARIO = 10
 ECG_NPZ = ROOT / "data" / "ecg" / "mitbih_beats_187.npz"
 
 
+# experimento completo
 def main():
     rng = np.random.RandomState(SEED)
     svc = RNAPBackendService()
@@ -38,7 +25,7 @@ def main():
 
     if ECG_NPZ.exists():
         d = np.load(ECG_NPZ)
-        xb, yb = d["x_test"], d["y_test"]          # latidos crudos en mV; el scaler va dentro del servicio UD9
+        xb, yb = d["x_test"], d["y_test"]
         beats = {0: rng.choice(np.where(yb == 0)[0], N_POR_ESCENARIO * 2, replace=False),
                  1: rng.choice(np.where(yb != 0)[0], N_POR_ESCENARIO * 2, replace=False)}
     else:
@@ -67,7 +54,7 @@ def main():
                 if ejemplo is None or (img_c == 1 and ecg_c == 1 and i == 0):
                     ejemplo = dto
             if not beats:
-                break   # sin ECG, los escenarios de ECG no aplican
+                break
 
     df = pd.DataFrame(filas)
     out = ROOT / "experiments"

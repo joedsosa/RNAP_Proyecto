@@ -1,11 +1,3 @@
-"""backend/services/ud9_sequences.py - Capa 2 (Logica DL) para UD9: RNN vs LSTM vs GRU sobre latidos ECG.
-
-Contrato con el orquestador (RNAPBackendService, plantilla oficial):
-    run_ud9_seq(seq_window, arch='GRU') -> dict (DTO) con 'riesgo_secuencial' en [0, 1].
-
-Sin dependencias de interfaz (nada de streamlit/gradio) ni rutas hardcodeadas: los checkpoints se
-buscan en <raiz_del_proyecto>/models/ o en el ckpt_dir que se pase por argumento.
-"""
 import json
 import os
 import time
@@ -17,7 +9,7 @@ import torch.nn as nn
 from sklearn.metrics import accuracy_score, f1_score, recall_score
 
 SEED = 42
-CLASSES = ["N", "S", "V", "F", "Q"]   # 5 clases AAMI (Q = marcapasos / no clasificables). El control por paciente usa las 4 primeras
+CLASSES = ["N", "S", "V", "F", "Q"]
 
 
 def set_seed(seed=SEED):
@@ -26,15 +18,8 @@ def set_seed(seed=SEED):
     torch.cuda.manual_seed_all(seed)
 
 
-# ------------------------------------------------------------------ datos
+# datos
 def load_ecg(npz_path):
-    """Carga data/ecg/mitbih_beats_187.npz (generado por get_data.py del Hito 1).
-
-    El archivo guarda los latidos SIN normalizar (mV). Aqui se ajusta el scaler (media/desv.)
-    SOLO con x_train y se aplica a train/val/test. Devuelve (data, scaler):
-      data   = {'train'|'val'|'test': (X[N, 187, 1] float32, y[N] int64)}
-      scaler = {'mean': ..., 'std': ..., 'fit_on': 'train'}
-    """
     d = np.load(npz_path)
     xtr = d["x_train"].astype(np.float32)
     scaler = {"mean": float(xtr.mean()), "std": float(xtr.std() + 1e-8), "fit_on": "train"}
@@ -46,15 +31,11 @@ def load_ecg(npz_path):
     return out, scaler
 
 
-SAME_PATIENT = [(201, 202)]   # segun la documentacion de MIT-BIH, los registros 201 y 202 son del mismo paciente
+SAME_PATIENT = [(201, 202)]
 
 
+# auditoria anti-leakage
 def audit_no_leakage(npz_path):
-    """Audita el archivo de ECG. Lanza AssertionError si hay fuga. Devuelve {split: registros}.
-
-    - Archivo cronologico (tiene pos_*): dentro de cada registro, todo train ocurre antes que val y val antes que test.
-    - Archivo por paciente (sin pos_*): ningun paciente en mas de un split; 201 y 202 cuentan como un solo paciente.
-    """
     d = np.load(npz_path)
     r = {s: set(np.unique(d[f"rec_{s}"]).tolist()) for s in ["train", "val", "test"]}
     if "pos_train" in d.files:
@@ -76,15 +57,14 @@ def audit_no_leakage(npz_path):
     return {s: sorted(v) for s, v in r.items()}
 
 
+# carga de datos
 def npz_classes(npz_path):
-    """Clases guardadas en el .npz (5 en el cronologico, 4 en el control por paciente)."""
     d = np.load(npz_path)
     return [str(c) for c in d["classes"]] if "classes" in d.files else list(CLASSES)
 
 
-# ------------------------------------------------------------------ modelo
+# modelo
 class SeqClassifier(nn.Module):
-    """Clasificador secuencial. cell in {'rnn','lstm','gru'}; usa el ultimo estado oculto."""
 
     def __init__(self, cell="lstm", input_size=1, hidden=64, layers=2, n_classes=len(CLASSES), dropout=0.3):
         super().__init__()
@@ -103,7 +83,7 @@ def count_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-# ------------------------------------------------------------------ entrenamiento
+# entrenamiento
 @torch.no_grad()
 def predict(model, X, device, bs=1024):
     model.eval()
@@ -113,6 +93,7 @@ def predict(model, X, device, bs=1024):
     return torch.cat(preds).numpy()
 
 
+# evaluacion
 def evaluate(model, X, y, device, n_classes=len(CLASSES)):
     p = predict(model, X, device)
     y = y.numpy()
@@ -125,13 +106,10 @@ def evaluate(model, X, y, device, n_classes=len(CLASSES)):
     }
 
 
+# entrenamiento
 def train_model(cell, data, epochs=15, batch_size=256, lr=2e-3, hidden=64, layers=2,
                 device=None, ckpt_path=None, scaler_path_info=None, verbose=True,
                 weight_power=0.5, seed=SEED, n_classes=len(CLASSES)):
-    """Entrena un modelo y devuelve (model, history, test_metrics, resumen).
-
-    Selecciona el mejor epoch por macro-F1 en VALIDACION; el test se evalua una sola vez al final.
-    """
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     set_seed(seed)
     Xtr, ytr = data["train"]
@@ -139,9 +117,8 @@ def train_model(cell, data, epochs=15, batch_size=256, lr=2e-3, hidden=64, layer
     Xte, yte = data["test"]
 
     model = SeqClassifier(cell, hidden=hidden, layers=layers, n_classes=n_classes).to(device)
-    # Pesos de clase (raiz inversa de la frecuencia) calculados SOLO con train
     freq = torch.bincount(ytr, minlength=n_classes).float().clamp(min=1)
-    w = freq.pow(-weight_power)          # 0.5 = raiz inversa (por defecto); 1.0 = inversa de la frecuencia
+    w = freq.pow(-weight_power)
     w = (w / w.sum() * n_classes).to(device)
     loss_fn = nn.CrossEntropyLoss(weight=w)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
@@ -165,7 +142,6 @@ def train_model(cell, data, epochs=15, batch_size=256, lr=2e-3, hidden=64, layer
             opt.step()
             tot += loss.item() * len(idx)
             n += len(idx)
-        # validacion
         model.eval()
         with torch.no_grad():
             vl = 0.0
@@ -210,8 +186,8 @@ def train_model(cell, data, epochs=15, batch_size=256, lr=2e-3, hidden=64, layer
     return model, hist, test_m, summary
 
 
+# graficas
 def plot_curves(histories, out_png):
-    """histories: dict cell -> hist. Guarda loss de train/val y macro-F1 de val."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -232,17 +208,16 @@ def plot_curves(histories, out_png):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ servicio (contrato con el orquestador)
+# servicio
 _MODEL_CACHE = {}
 
 
 def _project_root():
-    # backend/services/ud9_sequences.py -> raiz = 2 niveles arriba
     return Path(__file__).resolve().parents[2]
 
 
+# checkpoints
 def load_checkpoint(arch="GRU", ckpt_dir=None, device="cpu"):
-    """Carga models/ud9_<arch>.pt (con su scaler y clases) y lo deja en eval(). Usa cache."""
     arch_l = arch.lower()
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else _project_root() / "models"
     path = ckpt_dir / f"ud9_{arch_l}.pt"
@@ -258,14 +233,9 @@ def load_checkpoint(arch="GRU", ckpt_dir=None, device="cpu"):
     return _MODEL_CACHE[key]
 
 
+# servicio para el orquestador
 @torch.no_grad()
 def run_ud9_seq(seq_window=None, arch="GRU", ckpt_dir=None, device="cpu"):
-    """Servicio UD9: clasifica UN latido ECG y devuelve un DTO limpio (JSON-serializable).
-
-    seq_window: latido crudo en mV (sin normalizar), array de forma (187,) o (187, 1).
-                El scaler guardado en el checkpoint (ajustado solo con train) se aplica aqui dentro.
-    riesgo_secuencial = 1 - P(clase N): probabilidad de que el latido NO sea normal (entra a la fusion tardia).
-    """
     arch = arch.upper()
     if seq_window is None:
         return {"unidad": "UD9", "arquitectura": arch, "estado": "sin_entrada",
@@ -286,9 +256,8 @@ def run_ud9_seq(seq_window=None, arch="GRU", ckpt_dir=None, device="cpu"):
     }
 
 
-# ------------------------------------------------------------------ experimento completo (python -m backend.services.ud9_sequences)
+# experimento completo
 def plot_confusions(matrices, out_png):
-    """matrices: dict cell -> matriz de confusion (filas = clase real, columnas = prediccion)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -304,14 +273,8 @@ def plot_confusions(matrices, out_png):
     plt.close(fig)
 
 
+# experimento completo
 def run_experiments(epochs=20, lr=2e-3, npz_path=None, cells=("rnn", "lstm", "gru")):
-    """Entrena RNN, LSTM y GRU, guarda checkpoints y artefactos y actualiza los registros del proyecto.
-
-    Escribe en models/: ud9_<celda>.pt y las entradas de models/manifest_models.json.
-    Escribe en experiments/: ud9_resultados.csv, ud9_f1_por_clase.csv, ud9_curvas.png, ud9_confusion.png,
-    ud9_matrices_confusion.json, ud9_historial.json, ud9_auditoria_splits.json, ud9_ablation_rows.csv y
-    actualiza SOLO las filas UD9 de experiments/ablation_summary.csv.
-    """
     import pandas as pd
     from sklearn.metrics import confusion_matrix
 
@@ -326,7 +289,7 @@ def run_experiments(epochs=20, lr=2e-3, npz_path=None, cells=("rnn", "lstm", "gr
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Dispositivo: {device}")
 
-    recs = audit_no_leakage(npz_path)               # lanza AssertionError si hay fuga
+    recs = audit_no_leakage(npz_path)
     crono = "pos_train" in np.load(npz_path).files
     (exp / "ud9_auditoria_splits.json").write_text(
         json.dumps({"criterio": "cronologico 70/15/15 dentro de cada registro" if crono else "por paciente",
@@ -371,13 +334,8 @@ def run_experiments(epochs=20, lr=2e-3, npz_path=None, cells=("rnn", "lstm", "gr
     return pd.DataFrame(summaries)
 
 
+# entrenamiento
 def run_minoritarias(epochs=20, lr=2e-3, npz_path=None, cells=("lstm", "gru"), powers=(0.5, 1.0), seeds=(42, 43, 44)):
-    """Evalua si pesos de clase mas fuertes mejoran S y F. NO toca checkpoints ni ablation_summary.csv.
-
-    Compara weight_power 0.5 (raiz inversa, el modelo base) contra 1.0 (inversa de la frecuencia) con varias
-    semillas y guarda media y desviacion estandar en experiments/ud9_minoritarias.csv. El test se mira solo
-    para reportar; la eleccion del metodo no se hace con el.
-    """
     import pandas as pd
 
     root = _project_root()
@@ -411,13 +369,8 @@ def run_minoritarias(epochs=20, lr=2e-3, npz_path=None, cells=("lstm", "gru"), p
     return res
 
 
+# entrenamiento
 def run_control_paciente(epochs=20, lr=2e-3, npz_path=None, cells=("rnn", "lstm", "gru")):
-    """Control de generalizacion a pacientes NUEVOS (4 clases, split por registro).
-
-    La particion cronologica pone latidos del mismo paciente en train y test; este control mide cuanto cae el
-    desempeno cuando el paciente de prueba nunca se vio. NO guarda checkpoints ni toca ablation_summary.csv:
-    solo escribe experiments/ud9_control_paciente.csv y ud9_control_paciente_f1.csv.
-    """
     import pandas as pd
 
     root = _project_root()

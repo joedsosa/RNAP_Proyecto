@@ -1,21 +1,3 @@
-"""backend/services/ud7_transfer_lora.py - Capa 2 (Logica DL), UD7: Transfer Learning + PEFT/LoRA.
-
-Backbone preentrenado en ImageNet: ViT-Tiny de timm (vit_tiny_patch16_224, 5.5 M de parametros),
-ajustado a PneumoniaMNIST (normal vs. neumonia, splits oficiales). Se comparan 3 estrategias:
-
-  1. linear_probe : backbone congelado, solo se entrena la cabeza (transfer learning basico).
-  2. full_ft      : fine-tuning completo con DESCONGELACION GRADUAL
-                    (epoca 1 solo cabeza -> epoca 2 + ultimos 4 bloques -> epoca 3 en adelante todo el modelo).
-  3. lora         : backbone congelado + adaptadores LoRA (rango r) en las capas qkv y proj de la atencion.
-                    Solo se entrenan las matrices A y B de LoRA y la cabeza.
-
-Para cada estrategia se mide % de parametros entrenables, tiempo por epoca, Recall de neumonia y Macro-F1.
-
-Contrato con el orquestador (RNAPBackendService):
-    run_ud7_transfer(image, mode='lora') -> dict (DTO) con 'prob_neumonia' en [0, 1].
-
-Uso (desde la raiz del proyecto):  python -m backend.services.ud7_transfer_lora --epochs 8
-"""
 import argparse
 import hashlib
 import json
@@ -36,16 +18,15 @@ from backend.services.ud7_integrity import (dataset_fingerprint, verify_checkpoi
 
 
 BACKBONE = "vit_tiny_patch16_224"
-INPUT_SIZE = 112                 # las imagenes de 64x64 se reescalan a 112x112 (7x7 parches de 16 px)
+INPUT_SIZE = 112
 IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
 IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
 MODES = ["linear_probe", "full_ft", "lora"]
 MODE_NAMES = {"linear_probe": "ViT_Linear_Probe", "full_ft": "ViT_Full_FT_Gradual", "lora": "ViT_LoRA"}
 
 
-# ------------------------------------------------------------------ LoRA
+# lora
 class LoRALinear(nn.Module):
-    """W x + (alpha/r) * B A x, con W congelada. B empieza en cero: al inicio el modelo es igual al preentrenado."""
 
     def __init__(self, base: nn.Linear, r=8, alpha=16.0, dropout=0.05):
         super().__init__()
@@ -63,8 +44,8 @@ class LoRALinear(nn.Module):
         return self.base(x) + (self.drop(x) @ self.lora_A.T @ self.lora_B.T) * self.scale
 
 
+# lora
 def inject_lora(model, r=8, alpha=16.0, targets=("attn.qkv", "attn.proj")):
-    """Reemplaza las capas lineales de atencion por LoRALinear. Devuelve cuantas capas se adaptaron."""
     n = 0
     for name, module in list(model.named_modules()):
         for t in targets:
@@ -81,7 +62,7 @@ def count_params(model):
     return tot, trn, 100.0 * trn / max(1, tot)
 
 
-# ------------------------------------------------------------------ modelo
+# modelo
 def build_model(mode, pretrained=True, r=8, alpha=16.0):
     import timm
 
@@ -100,8 +81,8 @@ def build_model(mode, pretrained=True, r=8, alpha=16.0):
     return model
 
 
+# descongelacion gradual
 def set_unfreeze_stage(model, epoch):
-    """Descongelacion gradual para full_ft: ep1 cabeza, ep2 + ultimos 4 bloques y norm, ep>=3 todo."""
     if epoch == 1:
         for p in model.parameters():
             p.requires_grad = False
@@ -120,22 +101,22 @@ def set_unfreeze_stage(model, epoch):
     return "todo el modelo"
 
 
+# preprocesamiento
 def prep(x, device):
-    """[N,1,64,64] en [0,1] -> [N,3,112,112] normalizado como ImageNet."""
     x = x.to(device)
     x = F.interpolate(x, size=(INPUT_SIZE, INPUT_SIZE), mode="bilinear", align_corners=False)
     x = x.repeat(1, 3, 1, 1)
     return (x - IMAGENET_MEAN.to(device)) / IMAGENET_STD.to(device)
 
 
+# preprocesamiento
 def augment(x):
-    """Augmentation SOLO para train (despues del split): pequeno desplazamiento aleatorio de hasta 4 px."""
     pad = F.pad(x, (4, 4, 4, 4), mode="reflect")
     i, j = np.random.randint(0, 9, size=2)
     return pad[:, :, i:i + x.shape[2], j:j + x.shape[3]]
 
 
-# ------------------------------------------------------------------ evaluacion
+# evaluacion
 @torch.no_grad()
 def predict_proba(model, X, device, bs=256):
     model.eval()
@@ -145,6 +126,7 @@ def predict_proba(model, X, device, bs=256):
     return torch.cat(out).numpy()
 
 
+# evaluacion
 def evaluate(model, X, y, device):
     p = predict_proba(model, X, device)
     pred = p.argmax(1)
@@ -158,9 +140,8 @@ def evaluate(model, X, y, device):
     }
 
 
-# ------------------------------------------------------------------ entrenamiento
+# entrenamiento
 def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbose=True):
-    """Entrena una estrategia. Elige el mejor epoch por Macro-F1 en VALIDACION; test se evalua una sola vez."""
     if epochs < 1 or (mode == "full_ft" and epochs < 3):
         raise ValueError("Fine-Tuning gradual requiere al menos tres epocas")
     device = device or get_device()
@@ -170,7 +151,6 @@ def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbos
     Xva, yva = data["val"]
     Xte, yte = data["test"]
 
-    # Pesos de clase calculados SOLO con train (raiz inversa de la frecuencia)
     freq = torch.bincount(ytr, minlength=2).float()
     w = 1.0 / freq.sqrt()
     loss_fn = nn.CrossEntropyLoss(weight=(w / w.sum() * 2).to(device))
@@ -223,7 +203,7 @@ def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbos
                   f"val_macroF1 {vm['macro_f1']:.4f} val_recall_neu {vm['recall_neumonia']:.4f} ({ep_time:.1f}s)")
 
     model.load_state_dict(best_state)
-    tot_p, trn_p, pct = count_params(model)   # en full_ft, al final todo el modelo es entrenable
+    tot_p, trn_p, pct = count_params(model)
     test_m = evaluate(model, Xte, yte, device)
     summary = {
         "modo": mode, "modelo": MODE_NAMES[mode], "mejor_epoca": best_ep,
@@ -238,8 +218,8 @@ def train_mode(mode, data, epochs=8, batch_size=64, lr=None, device=None, verbos
     return model, hist, test_m, summary
 
 
+# checkpoints
 def frozen_backbone_sha256(model, mode):
-    """Huella de los pesos congelados que NO viajan en los adaptadores LoRA."""
     h = hashlib.sha256()
     for name, value in sorted(model.state_dict().items()):
         if name.startswith("head.") or (mode == "lora" and "lora_" in name):
@@ -251,8 +231,8 @@ def frozen_backbone_sha256(model, mode):
     return h.hexdigest()
 
 
+# checkpoints
 def save_checkpoint(model, mode, test_m, ckpt_dir=None):
-    """full_ft guarda el modelo completo; lora guarda SOLO adaptadores + cabeza; linear_probe solo la cabeza."""
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     sd = model.state_dict()
@@ -267,7 +247,7 @@ def save_checkpoint(model, mode, test_m, ckpt_dir=None):
     return path
 
 
-# ------------------------------------------------------------------ graficas
+# graficas
 def plot_curves(histories, out_png):
     import matplotlib
     matplotlib.use("Agg")
@@ -290,6 +270,7 @@ def plot_curves(histories, out_png):
     plt.close(fig)
 
 
+# graficas
 def plot_confusions(results, out_png):
     import matplotlib
     matplotlib.use("Agg")
@@ -313,6 +294,7 @@ def plot_confusions(results, out_png):
     plt.close(fig)
 
 
+# experimento completo
 def run_experiments(epochs=8, modes=MODES):
     import pandas as pd
 
@@ -363,10 +345,11 @@ def run_experiments(epochs=8, modes=MODES):
     return pd.DataFrame(summaries)
 
 
-# ------------------------------------------------------------------ servicio (contrato con el orquestador)
+# servicio
 _CACHE = {}
 
 
+# checkpoints
 def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
     path = ckpt_dir / f"ud7_{mode}.pt"
@@ -376,7 +359,6 @@ def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
             raise FileNotFoundError(f"No existe {path}. Entrene UD7 primero: python -m backend.services.ud7_transfer_lora")
         ck = torch.load(path, map_location="cpu", weights_only=True)
         verify_checkpoint(ck, "UD7")
-        # full_ft trae todos los pesos; lora y linear_probe necesitan el backbone preentrenado de timm
         model = build_model(mode, pretrained=(mode != "full_ft"), r=ck.get("lora_r", 8), alpha=ck.get("lora_alpha", 16.0))
         incompatible = model.load_state_dict(ck["state_dict"], strict=(mode == "full_ft"))
         if mode != "full_ft":
@@ -385,8 +367,6 @@ def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
                 raise RuntimeError("Checkpoint LoRA/linear probe incompleto o incompatible")
             expected_base = ck.get("frozen_backbone_sha256")
             if expected_base and frozen_backbone_sha256(model, mode) != expected_base:
-                # La huella exacta de los pesos congelados cambia entre entornos (version de torch, CPU/GPU,
-                # reescalado del pos_embed). No se bloquea el modelo: se avisa en el DTO para trazabilidad.
                 ck["aviso_backbone"] = ("Huella del backbone distinta a la del entrenamiento (otro entorno "
                                         "torch/timm); verifique las metricas si el resultado se ve raro.")
                 print("AVISO UD7:", ck["aviso_backbone"])
@@ -397,9 +377,8 @@ def load_service_model(mode="lora", ckpt_dir=None, device="cpu"):
     return _CACHE[key]
 
 
+# grad-cam
 def gradcam_vit(model, xp, class_idx=None):
-    """Grad-CAM sobre los tokens de parche del ultimo bloque del ViT. xp: [1,3,H,W] ya preprocesado.
-    Devuelve un mapa [64,64] en [0,1] alineado con la imagen original."""
     store = {}
 
     def hook(_m, _i, out):
@@ -417,17 +396,16 @@ def gradcam_vit(model, xp, class_idx=None):
     finally:
         h.remove()
     npre = getattr(model, "num_prefix_tokens", 1)
-    a, g = store["a"][0, npre:].detach(), store["g"][0, npre:].detach()     # [n_parches, dim]
+    a, g = store["a"][0, npre:].detach(), store["g"][0, npre:].detach()
     cam = F.relu((a * g.mean(0)).sum(-1))
     side = int(round(math.sqrt(cam.numel())))
     cam = F.interpolate(cam.view(1, 1, side, side), size=(64, 64), mode="bilinear", align_corners=False)[0, 0]
     return (cam / (cam.max() + 1e-8)).cpu().numpy()
 
 
+# servicio para el orquestador
 @torch.no_grad()
 def run_ud7_transfer(image=None, mode="lora", ckpt_dir=None, device="cpu", gradcam=False):
-    """Servicio UD7: clasifica UNA imagen (normal / neumonia) y devuelve un DTO JSON-serializable.
-    Con gradcam=True agrega 'gradcam' (mapa 64x64 en [0,1], como lista) para la clase predicha."""
     if image is None:
         return {"unidad": "UD7", "modelo": MODE_NAMES.get(mode, mode), "estado": "sin_entrada", "prob_neumonia": 0.0}
     model, ck = load_service_model(mode, ckpt_dir, device)

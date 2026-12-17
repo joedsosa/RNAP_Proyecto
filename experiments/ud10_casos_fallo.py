@@ -1,47 +1,35 @@
-"""experiments/ud10_casos_fallo.py - UD10. Tres casos REALES de fallo del sistema completo (datos de TEST).
-
-Todos los casos pasan por el orquestador RNAPBackendService, igual que en la app:
-
-  1. Visual: radiografia NORMAL que el sistema marca como neumonia (falso positivo con Grad-CAM del ViT).
-     Se usa el caso test #103 que UD7 ya habia detectado como su falso positivo mas seguro.
-  2. Secuencial: latido S (supraventricular) que la GRU clasifica como N con alta confianza.
-  3. Fusion: neumonia que los modelos visuales detectan con certeza, pero con ECG normal la regla 0.6/0.4
-     deja el nivel en "medio" en lugar de "alto".
-
-Salidas en experiments/: ud10_casos_fallo.png y ud10_casos_fallo.csv
-Uso (desde la raiz del proyecto):  python experiments/ud10_casos_fallo.py
-"""
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import matplotlib  # noqa: E402
+import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import torch  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import torch
 
-from backend.services.common import load_pneumonia  # noqa: E402
-from backend.services.pipeline import RNAPBackendService  # noqa: E402
-from backend.services.ud9_sequences import load_checkpoint  # noqa: E402
+from backend.services.common import load_pneumonia
+from backend.services.pipeline import RNAPBackendService
+from backend.services.ud9_sequences import load_checkpoint
 
 EXP = ROOT / "experiments"
-IDX_FP_VISUAL = 103          # falso positivo mas seguro de UD7 (experiments/ud7_fallos_seleccionados.csv)
+IDX_FP_VISUAL = 103
 
 
+# casos de fallo
 def resumen_vision(dto):
     v = dto["vision"]
     return (f"UD6 P(neu)={v['ud6_cnn'].get('prob_neumonia')} | UD7 P(neu)={v['ud7_transfer_lora'].get('prob_neumonia')}"
             f" | UD8 atipica={v['ud8_latente'].get('es_atipica')}")
 
 
+# casos de fallo
 @torch.no_grad()
 def peor_latido_s(xb, yb):
-    """Latido S de test que la GRU clasifica como N con la mayor confianza."""
     model, ck = load_checkpoint("GRU")
     idx = np.where(yb == ck["classes"].index("S"))[0]
     x = (xb[idx] - ck["scaler"]["mean"]) / ck["scaler"]["std"]
@@ -54,6 +42,7 @@ def peor_latido_s(xb, yb):
     return int(idx[j]), len(perdidos), len(idx)
 
 
+# experimento completo
 def main():
     svc = RNAPBackendService()
     Xte, yte = load_pneumonia()["test"]
@@ -62,7 +51,7 @@ def main():
     n_beats = np.where(yb == 0)[0]
     filas = []
 
-    # ---- caso 1: falso positivo visual
+    # caso 1
     img1 = Xte[IDX_FP_VISUAL, 0].numpy()
     beat_n = xb[n_beats[0]]
     dto1 = svc.predict_multimodal(image=img1, beat=beat_n, gradcam=True)
@@ -71,9 +60,9 @@ def main():
                   "detalle": resumen_vision(dto1), "score": dto1["fusion_tardia"]["score_triaje"],
                   "nivel": dto1["fusion_tardia"]["nivel"], "nivel_esperado": "bajo"})
 
-    # ---- caso 2: latido S perdido por la GRU
+    # caso 2
     j, n_perdidos, n_s = peor_latido_s(xb, yb)
-    img_normal = None                       # radiografia normal que el sistema SI clasifica bien
+    img_normal = None
     for i in np.where(yte.numpy() == 0)[0][:60]:
         r = svc.predict_image(Xte[int(i), 0].numpy())
         if r["riesgo_visual"] is not None and r["riesgo_visual"] < 0.05:
@@ -86,7 +75,7 @@ def main():
                   "score": dto2["fusion_tardia"]["score_triaje"], "nivel": dto2["fusion_tardia"]["nivel"],
                   "nivel_esperado": "medio o alto"})
 
-    # ---- caso 3: neumonia segura diluida por la regla de fusion
+    # caso 3
     neu = np.where(yte.numpy() == 1)[0]
     best = None
     for i in neu[:60]:
@@ -102,7 +91,7 @@ def main():
 
     pd.DataFrame(filas).to_csv(EXP / "ud10_casos_fallo.csv", index=False)
 
-    # ---- figura
+    # figura
     fig = plt.figure(figsize=(13, 8.2), dpi=150)
     gs = fig.add_gridspec(2, 4, height_ratios=[1, 1])
     a = fig.add_subplot(gs[0, 0]); a.imshow(img1, cmap="gray"); a.axis("off")

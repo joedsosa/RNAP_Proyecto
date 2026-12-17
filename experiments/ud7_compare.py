@@ -1,9 +1,3 @@
-"""UD7 Hito 3: comparación reproducible y evidencia de errores reales.
-
-Ejecutar desde la raíz DESPUÉS de obtener los splits corregidos de UD6 y
-entrenar CNN, Fine-Tuning y LoRA sobre esos mismos splits.
-No ajusta umbrales ni hiperparámetros usando test.
-"""
 import json
 import sys
 import hashlib
@@ -18,7 +12,6 @@ CLASSES = ("normal", "neumonia")
 
 
 def metrics(y, probs):
-    """Métricas binarias verificadas directamente sobre etiquetas de test."""
     y = np.asarray(y).reshape(-1)
     probs = np.asarray(probs)
     if probs.shape != (len(y), 2) or not len(y) or not np.isfinite(probs).all():
@@ -45,7 +38,6 @@ def metrics(y, probs):
 
 
 def select_cases(predictions, n=3):
-    """Prioridad: un FN y un FP cuando existan; LoRA, FT, CNN; índices distintos."""
     errors = predictions[predictions["tipo"].isin(["FN","FP"]) & predictions["modelo_corto"].isin(CORE)].copy()
     priority = {"LoRA":0,"Fine-Tuning":1,"CNN propia":2}
     errors["_priority"] = errors["modelo_corto"].map(priority)
@@ -71,9 +63,6 @@ def digest(path):
 
 
 def cnn_reference(cnn, root, exp, data, device, entries):
-    """Reusar CNN de Juan solo con prueba de procedencia. Sin ella, entrenar
-    la misma arquitectura como referencia UD7 por separado; no sobrescribir UD6.
-    """
     import torch
     from backend.services.ud7_integrity import (dataset_fingerprint, matching_file_hashes, METHOD)
     fp=dataset_fingerprint()
@@ -89,7 +78,6 @@ def cnn_reference(cnn, root, exp, data, device, entries):
             row=row[row.modelo==cnn.MODEL_NAME]
             if len(row)==1:
                 return model,path,row.iloc[0],"CNN de UD6 con huella comprobada"
-    # No etiquetar los pesos históricos como si se hubieran entrenado en H3.
     path=root/"models/ud7_cnn_reference.pt"
     csv=exp/"ud7_cnn_reference_results.csv"
     if path.is_file() and csv.is_file():
@@ -110,6 +98,7 @@ def cnn_reference(cnn, root, exp, data, device, entries):
     return model,path,pd.Series(summ),"CNN de referencia UD7 reentrenada en el mismo split"
 
 
+# experimento completo
 def main():
     import torch
     import matplotlib
@@ -160,8 +149,6 @@ def main():
             origin="ViT entrenado por UD7"
         loaded[short]=(model,mode,probs)
         m,pred=metrics(y,probs)
-        # Tiempo y parámetros provienen de la corrida real registrada; verificar que
-        # el resumen coincide con las métricas de los pesos reabiertos.
         if not np.isclose(float(row["test_macro_f1"]),m["test_macro_f1"],atol=.001):
             raise RuntimeError(f"CSV y checkpoint difieren en F1: {model_name}. Revise la corrida antes de publicar.")
         total=sum(p.numel() for p in model.parameters())
