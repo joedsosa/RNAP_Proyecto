@@ -19,7 +19,7 @@ El experimento utiliza las particiones definitivas del proyecto, conservando el 
 | Exactitud | 93.59% | 90.22% |
 | Macro-F1 | 92.90% | 88.88% |
 | Recall normal | 83.33% | 73.93% |
-| Recall neumonía | 99.74% | 100.00% |.
+| Recall neumonía | 99.74% | 100.00% |
 
 ## Conclusión
 
