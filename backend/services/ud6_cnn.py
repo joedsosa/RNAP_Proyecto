@@ -1,14 +1,3 @@
-"""backend/services/ud6_cnn.py - Capa 2 (Logica DL), UD6: CNN desde cero + Grad-CAM.
-
-CNN residual ligera (estilo ResNet) entrenada DESDE CERO (sin pesos preentrenados) sobre PneumoniaMNIST 64x64
-(normal vs. neumonia, splits oficiales). Usa BatchNorm, Dropout y pesos de clase calculados solo con train.
-Grad-CAM se calcula sobre la ultima capa convolucional para ver que zona de la radiografia usa el modelo.
-
-Contrato con el orquestador (RNAPBackendService):
-    run_ud6_cnn(image, gradcam=False) -> dict (DTO) con 'prob_neumonia' en [0, 1].
-
-Uso (desde la raiz del proyecto):  python -m backend.services.ud6_cnn --epochs 20
-"""
 import argparse
 import json
 import time
@@ -26,7 +15,7 @@ from backend.services.common import (IMG_CLASSES, SEED, get_device, image_to_ten
 MODEL_NAME = "CNN_Propia_ResNetLigera"
 
 
-# ------------------------------------------------------------------ modelo
+# modelo
 class ResBlock(nn.Module):
     def __init__(self, cin, cout, stride=1):
         super().__init__()
@@ -44,15 +33,14 @@ class ResBlock(nn.Module):
 
 
 class CNNPropia(nn.Module):
-    """64x64x1 -> stem 32 -> bloques residuales 32/64/128/256 -> GAP -> Dropout -> 2 clases."""
 
     def __init__(self, n_classes=len(IMG_CLASSES), dropout=0.3):
         super().__init__()
         self.stem = nn.Sequential(nn.Conv2d(1, 32, 3, 1, 1, bias=False), nn.BatchNorm2d(32), nn.ReLU())
         self.layer1 = ResBlock(32, 32)
-        self.layer2 = ResBlock(32, 64, stride=2)     # 32x32
-        self.layer3 = ResBlock(64, 128, stride=2)    # 16x16
-        self.layer4 = ResBlock(128, 256, stride=2)   # 8x8  <- capa objetivo de Grad-CAM
+        self.layer2 = ResBlock(32, 64, stride=2)
+        self.layer3 = ResBlock(64, 128, stride=2)
+        self.layer4 = ResBlock(128, 256, stride=2)
         self.head = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Dropout(dropout),
                                   nn.Linear(256, n_classes))
 
@@ -64,20 +52,20 @@ def count_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
+# preprocesamiento
 def normalize(x):
     return (x - 0.5) / 0.5
 
 
+# preprocesamiento
 def augment(x):
-    """Augmentation SOLO en train (despues del split): desplazamiento aleatorio de hasta 4 px."""
     pad = F.pad(x, (4, 4, 4, 4), mode="reflect")
     i, j = np.random.randint(0, 9, size=2)
     return pad[:, :, i:i + x.shape[2], j:j + x.shape[3]]
 
 
-# ------------------------------------------------------------------ Grad-CAM
+# grad-cam
 def gradcam(model, x, class_idx=None):
-    """x: [1,1,64,64] en [0,1]. Devuelve (mapa [64,64] en [0,1], clase usada)."""
     store = {}
 
     def hook(_m, _i, out):
@@ -100,7 +88,7 @@ def gradcam(model, x, class_idx=None):
     return (cam / (cam.max() + 1e-8)).cpu().numpy(), k
 
 
-# ------------------------------------------------------------------ evaluacion
+# evaluacion
 @torch.no_grad()
 def predict_proba(model, X, device, bs=512):
     model.eval()
@@ -108,6 +96,7 @@ def predict_proba(model, X, device, bs=512):
                       for i in range(0, len(X), bs)]).numpy()
 
 
+# evaluacion
 def evaluate(model, X, y, device):
     p = predict_proba(model, X, device)
     pred = p.argmax(1)
@@ -121,9 +110,8 @@ def evaluate(model, X, y, device):
     }
 
 
-# ------------------------------------------------------------------ entrenamiento
+# entrenamiento
 def train(data, epochs=20, batch_size=128, lr=1e-3, device=None, verbose=True):
-    """Elige el mejor epoch por Macro-F1 en VALIDACION; test se evalua una sola vez al final."""
     device = device or get_device()
     set_seed(SEED)
     model = CNNPropia().to(device)
@@ -185,7 +173,7 @@ def train(data, epochs=20, batch_size=128, lr=1e-3, device=None, verbose=True):
     return model, hist, test_m, summary
 
 
-# ------------------------------------------------------------------ graficas
+# graficas
 def _plt():
     import matplotlib
     matplotlib.use("Agg")
@@ -193,6 +181,7 @@ def _plt():
     return plt
 
 
+# graficas
 def plot_curves(hist, out_png):
     plt = _plt()
     fig, ax = plt.subplots(1, 2, figsize=(11, 4))
@@ -213,6 +202,7 @@ def plot_curves(hist, out_png):
     plt.close(fig)
 
 
+# graficas
 def plot_confusion(test_m, out_png):
     plt = _plt()
     cm = np.array(test_m["confusion"])
@@ -231,13 +221,13 @@ def plot_confusion(test_m, out_png):
     plt.close(fig)
 
 
+# graficas
 def plot_gradcam_grid(model, X, y, device, out_png, n=8):
     plt = _plt()
     p = predict_proba(model, X, device)
     pred = p.argmax(1)
     yy = y.numpy()
     rng = np.random.RandomState(SEED)
-    # mitad aciertos y mitad errores (si hay), para el analisis de fallos
     ok, bad = np.where(pred == yy)[0], np.where(pred != yy)[0]
     idx = list(rng.choice(ok, n - min(len(bad), n // 2), replace=False)) + list(rng.choice(bad, min(len(bad), n // 2), replace=False))
     fig, ax = plt.subplots(2, n, figsize=(1.9 * n, 4.2))
@@ -258,7 +248,7 @@ def plot_gradcam_grid(model, X, y, device, out_png, n=8):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ experimento completo
+# experimento completo
 def run_experiments(epochs=20):
     import pandas as pd
 
@@ -288,10 +278,11 @@ def run_experiments(epochs=20):
     return pd.DataFrame([summ])
 
 
-# ------------------------------------------------------------------ servicio (contrato con el orquestador)
+# servicio
 _CACHE = {}
 
 
+# checkpoints
 def load_service_model(ckpt_dir=None, device="cpu"):
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
     path = ckpt_dir / "ud6_cnn.pt"
@@ -307,9 +298,9 @@ def load_service_model(ckpt_dir=None, device="cpu"):
     return _CACHE[key]
 
 
+# servicio para el orquestador
 @torch.no_grad()
 def run_ud6_cnn(image=None, gradcam_map=False, ckpt_dir=None, device=None):
-    """Servicio UD6: clasifica UNA imagen con la CNN propia y devuelve un DTO JSON-serializable."""
     device = device or get_device()
     if image is None:
         return {"unidad": "UD6", "modelo": MODEL_NAME, "estado": "sin_entrada"}

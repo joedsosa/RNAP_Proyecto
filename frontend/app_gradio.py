@@ -1,12 +1,3 @@
-"""frontend/app_gradio.py - Capa 3 (Presentacion y Observabilidad), UD10. Equipo 3.
-
-Reglas de capas:
-- Esta interfaz SOLO llama a RNAPBackendService (Capa 2). No carga checkpoints, no entrena y no hace inferencia
-  por su cuenta: todo lo que muestra viene del DTO/JSON que devuelve el backend.
-- Lo unico que lee directamente son resultados ya guardados en experiments/ (CSV y PNG) para el tablero de ablacion.
-
-Uso (desde la raiz del proyecto):  python frontend/app_gradio.py          (en Colab abre un enlace publico)
-"""
 import json
 import sys
 from pathlib import Path
@@ -14,24 +5,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import gradio as gr  # noqa: E402
-import matplotlib  # noqa: E402
+import gradio as gr
+import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
-from backend.services.pipeline import AVISO_ACADEMICO, RNAPBackendService  # noqa: E402
+from backend.services.pipeline import AVISO_ACADEMICO, RNAPBackendService
 
 svc = RNAPBackendService()
 EXP = ROOT / "experiments"
 COLOR_NIVEL = {"bajo": "#15803d", "medio": "#b45309", "alto": "#b91c1c", None: "#475569"}
 
 
-# ------------------------------------------------------------------ helpers de visualizacion (sin modelos)
+# helpers de visualizacion
 def _to_gray64(image):
-    """Imagen subida por el usuario -> arreglo 2D (el backend hace el preprocesamiento real)."""
     if image is None:
         return None
     a = np.asarray(image, dtype=np.float32)
@@ -40,6 +30,7 @@ def _to_gray64(image):
     return a / 255.0 if a.max() > 1 else a
 
 
+# graficas
 def _fig_imagen(image, cam):
     fig, ax = plt.subplots(1, 2, figsize=(7, 3.4))
     ax[0].imshow(image, cmap="gray")
@@ -56,12 +47,14 @@ def _fig_imagen(image, cam):
     return fig
 
 
+# preprocesamiento
 def Image_resize(img, size):
     from PIL import Image
     a = np.asarray(img, dtype=np.float32)
     return np.asarray(Image.fromarray((a * 255).clip(0, 255).astype(np.uint8)).resize((size, size))) / 255.0
 
 
+# graficas
 def _fig_ecg(beat, dto_seq):
     fig, ax = plt.subplots(figsize=(7, 2.6))
     ax.plot(np.asarray(beat).reshape(-1), color="#0f766e")
@@ -105,7 +98,7 @@ def _resumen_md(dto, info):
     return "\n".join(md)
 
 
-# ------------------------------------------------------------------ acciones
+# acciones
 def analizar(image, beat, info=None):
     dto = svc.predict_multimodal(image=image, beat=beat, gradcam=True)
     cam = None
@@ -116,6 +109,7 @@ def analizar(image, beat, info=None):
     return _resumen_md(dto, info), fig_img, fig_ecg, json.dumps(dto, indent=2, ensure_ascii=False)
 
 
+# llamadas al backend
 def analizar_subida(imagen_subida, csv_ecg):
     image = _to_gray64(imagen_subida)
     beat = None
@@ -127,6 +121,7 @@ def analizar_subida(imagen_subida, csv_ecg):
     return analizar(image, beat)
 
 
+# llamadas al backend
 def analizar_ejemplo(img_sel, ecg_sel):
     img_c = {"Normal": 0, "Neumonia": 1, "Sin imagen": None}[img_sel]
     ecg_c = None if ecg_sel == "Sin ECG" else ecg_sel[0]
@@ -134,11 +129,13 @@ def analizar_ejemplo(img_sel, ecg_sel):
     return analizar(image, beat, info)
 
 
+# tabla de ablacion
 def tabla_ablacion():
     p = EXP / "ablation_summary.csv"
     return pd.read_csv(p) if p.exists() else pd.DataFrame({"aviso": ["Aun no existe experiments/ablation_summary.csv"]})
 
 
+# graficas
 def figuras():
     nombres = ["ud6_curvas", "ud6_confusion", "ud6_gradcam", "ud7_curvas", "ud7_confusion", "ud8_curvas",
                "ud8_reconstrucciones", "ud8_generadas_cvae", "ud8_tsne_latente", "ud8_augmentation/comparacion",
@@ -146,8 +143,8 @@ def figuras():
     return [(str(EXP / f"{n}.png"), n) for n in nombres if (EXP / f"{n}.png").exists()]
 
 
+# llamadas al backend
 def casos_fallo():
-    """Lee los casos de fallo ya calculados por experiments/ud10_casos_fallo.py (no carga modelos)."""
     p = EXP / "ud10_casos_fallo.csv"
     tabla = (pd.read_csv(p)[["caso", "tipo", "indice_test", "real", "score", "nivel", "nivel_esperado", "detalle"]]
              if p.exists() else pd.DataFrame({"aviso": ["Corra: python experiments/ud10_casos_fallo.py"]}))
@@ -171,7 +168,7 @@ un latido normal (la diferencia esta en el ritmo, que una ventana de un solo lat
 """
 
 
-# ------------------------------------------------------------------ interfaz
+# interfaz
 with gr.Blocks(title="RNAP Equipo 3 - Triaje academico") as demo:
     gr.Markdown("# Sistema de Triaje Academico en Imagenes Medicas y Signos Vitales\n"
                 f"**{AVISO_ACADEMICO}** Proyecto Final RNAP (UD6-UD10), Equipo 3.")

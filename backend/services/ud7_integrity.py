@@ -1,11 +1,3 @@
-"""Integridad UD7 sin exigir APIs añadidas a common.py por otro integrante.
-
-Toma el loader compartido tal como existe. Si detecta coincidencias de
-imágenes entre splits, conserva TEST, luego VAL y excluye las coincidencias
-de las particiones anteriores en memoria (no cambia archivos de datos UD6).
-La huella identifica el contenido ordenado de las imágenes y etiquetas
-que realmente recibe cada entrenamiento, no solo el nombre de un NPZ.
-"""
 import hashlib
 import json
 from functools import lru_cache
@@ -18,8 +10,8 @@ from backend.services import common
 SPLITS = ("train", "val", "test")
 METHOD = "ud7-tensor-splits-sha256-v1"
 
+# auditoria anti-leakage
 def clean_splits(data):
-    """Devuelve tensores CPU, splits disjuntos por hash de píxeles y auditoría."""
     out, seen, removed = {}, set(), {}
     for s in ("test","val","train"):
         X,y=data[s]
@@ -41,6 +33,7 @@ def clean_splits(data):
     report["alcance"]="UD7 en memoria; no se modifican los NPZ de UD6"
     return {s:out[s] for s in SPLITS},report
 
+# auditoria anti-leakage
 def audit_image_splits(data):
     h={s:{hashlib.sha256(a.tobytes()).digest() for a in
          (data[s][0].detach().cpu().numpy()*255).round().astype(np.uint8)} for s in SPLITS}
@@ -49,6 +42,7 @@ def audit_image_splits(data):
             "n":{s:len(data[s][1]) for s in SPLITS},
             "distribucion_clases":{s:torch.bincount(data[s][1],minlength=2).tolist() for s in SPLITS}}
 
+# carga de datos
 @lru_cache(maxsize=1)
 def _prepared():
     data,report=clean_splits(common.load_pneumonia())
@@ -59,6 +53,7 @@ def _prepared():
     print("AUDITORIA UD7:",json.dumps(report,ensure_ascii=False))
     return data,report
 
+# auditoria anti-leakage
 def fingerprint(data):
     h=hashlib.sha256()
     for s in SPLITS:
@@ -70,23 +65,27 @@ def fingerprint(data):
             h.update(a.tobytes())
     return h.hexdigest()
 
+# carga de datos
 def load_pneumonia():
     return _prepared()[0]
 
+# auditoria anti-leakage
 def dataset_fingerprint(unidad="UD7"):
     if unidad not in ("UD6","UD7"):
         raise ValueError("Esta huella solo cubre datos visuales")
     return _prepared()[1]["dataset_sha256"]
 
+# auditoria anti-leakage
 def audit_report():
     return dict(_prepared()[1])
 
+# auditoria anti-leakage
 def verify_checkpoint(checkpoint, unidad="UD7"):
     if checkpoint.get("dataset_sha256")!=dataset_fingerprint(unidad):
         raise RuntimeError("Checkpoint sin huella de los splits UD7 actuales: reentrene con esta versión.")
 
+# checkpoints
 def register_checkpoint(nombre,ruta_relativa,unidad,descripcion,metricas=None):
-    # Respeta el formato del manifest común y solo añade metadatos a esta entrada.
     common.register_checkpoint(nombre,ruta_relativa,unidad,descripcion,metricas)
     path=Path(common.project_root())/"models/manifest_models.json"
     obj=json.loads(path.read_text(encoding="utf-8"))
@@ -97,8 +96,8 @@ def register_checkpoint(nombre,ruta_relativa,unidad,descripcion,metricas=None):
             break
     path.write_text(json.dumps(obj,indent=2,ensure_ascii=False),encoding="utf-8")
 
+# auditoria anti-leakage
 def matching_file_hashes():
-    """También reconoce el SHA de un NPZ de UD6 si contiene exactamente nuestros splits."""
     data=load_pneumonia()
     hashes={dataset_fingerprint()}
     for p in (Path(common.project_root())/"data").rglob("*pneumonia*.npz"):
