@@ -159,9 +159,9 @@ TEXTO_FALLOS = """
 y en el ViT (UD7). El Grad-CAM se concentra en el borde superior (zona de clavículas y cuello) y en un punto de la base,
 no en un patron pulmonar difuso: el modelo usa pistas que no tienen que ver con la enfermedad. Resultado: MEDIO en vez de BAJO.
 
-**Caso 2 - Arritmia no detectada (latido S).** La GRU (UD9) clasifica el latido supraventricular como normal con
-P(N) = 0.995. Pasa con casi todos los latidos S de test: hay muy pocos en entrenamiento y su forma es parecida a la de
-un latido normal (la diferencia esta en el ritmo, que una ventana de un solo latido no ve). Resultado: BAJO.
+**Caso 2 - Arritmia no detectada (latido S #6501).** La GRU (UD9) clasifica el latido supraventricular como normal con
+P(N) = 0.994. Pasa con 64 de los 462 latidos S de test (14 %), y con pacientes nuevos con casi todos: su forma es parecida
+a la de un latido normal (la diferencia esta en el ritmo, que una ventana de un solo latido no ve). Resultado: BAJO.
 
 **Caso 3 - La regla de fusion diluye una neumonia segura.** Con riesgo visual 1.0 y ECG normal, el score maximo es
 0.6 x 1.0 = 0.60: la regla nunca llega a ALTO si el ECG es normal. Es un fallo de diseño, no de un modelo.
@@ -177,7 +177,7 @@ with gr.Blocks(title="RNAP Equipo 3 - Triaje academico") as demo:
             with gr.Column():
                 gr.Markdown("### Opcion A: ejemplo del conjunto de test")
                 img_sel = gr.Radio(["Normal", "Neumonia", "Sin imagen"], value="Neumonia", label="Radiografia")
-                ecg_sel = gr.Radio(["N (normal)", "S (supraventricular)", "V (ventricular)", "F (fusion)", "Sin ECG"],
+                ecg_sel = gr.Radio(["N (normal)", "S (supraventricular)", "V (ventricular)", "F (fusion)", "Q (marcapasos)", "Sin ECG"],
                                    value="N (normal)", label="Latido ECG (MIT-BIH)")
                 btn_ej = gr.Button("Cargar ejemplo y analizar", variant="primary")
                 gr.Markdown("### Opcion B: subir datos propios")
@@ -215,7 +215,7 @@ with gr.Blocks(title="RNAP Equipo 3 - Triaje academico") as demo:
             "- **Falsos negativos:** el modelo prioriza el recall de neumonia; un resultado 'bajo' no descarta enfermedad.\n"
             "- **Datos:** PneumoniaMNIST (pediatrico, un solo hospital) y MIT-BIH (48 registros): pueden no "
             "representar a otras poblaciones.\n"
-            "- **Clases raras del ECG (S y F):** casi no se detectan por la poca cantidad de ejemplos.\n"
+            "- **Clases raras del ECG (S y F):** la GRU pierde 1 de cada 3 latidos S, y con pacientes nuevos casi no detecta S ni F.\n"
             "- **Imagenes atipicas:** el autoencoder (UD8) avisa cuando la imagen no se parece a las de entrenamiento.\n"
             "- **Regla de fusion:** con ECG normal el score maximo es 0.6, asi que una neumonia segura queda en 'medio'.\n\n"
             "La auditoria completa esta en docs/auditoria_etica.md y en el Manual de Usuario.\n")
