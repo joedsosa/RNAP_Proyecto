@@ -19,10 +19,12 @@
       "tamano_MB": 21.02,
       "descripcion": "vit_tiny_patch16_224 preentrenado (ImageNet) - estrategia full_ft",
       "metricas_test": {
-        "macro_f1": 0.9141,
-        "recall_neumonia": 0.9974
+        "macro_f1": 0.9406,
+        "recall_neumonia": 0.9872
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud7_linear_probe",
@@ -34,7 +36,9 @@
         "macro_f1": 0.8165,
         "recall_neumonia": 0.9564
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud7_lora",
@@ -46,7 +50,9 @@
         "macro_f1": 0.8832,
         "recall_neumonia": 0.9974
       },
-      "seed": 42
+      "seed": 42,
+      "dataset_sha256": "6b4152994809311e178ea57f15661ed0c3ff051b3d395bc976ca41f824719c19",
+      "dataset_fingerprint_method": "ud7-tensor-splits-sha256-v1"
     },
     {
       "nombre": "ud8_ae",
@@ -69,6 +75,42 @@
       "metricas_test": {
         "mse": 0.00465,
         "psnr_db": 23.92
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud9_gru",
+      "unidad": "UD9",
+      "ruta": "models/ud9_gru.pt",
+      "tamano_MB": 0.15,
+      "descripcion": "GRU de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
+      "metricas_test": {
+        "macro_f1": 0.843,
+        "acc": 0.9537
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud9_lstm",
+      "unidad": "UD9",
+      "ruta": "models/ud9_lstm.pt",
+      "tamano_MB": 0.2,
+      "descripcion": "LSTM de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
+      "metricas_test": {
+        "macro_f1": 0.7246,
+        "acc": 0.9323
+      },
+      "seed": 42
+    },
+    {
+      "nombre": "ud9_rnn",
+      "unidad": "UD9",
+      "ruta": "models/ud9_rnn.pt",
+      "tamano_MB": 0.05,
+      "descripcion": "RNN de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
+      "metricas_test": {
+        "macro_f1": 0.4118,
+        "acc": 0.8871
       },
       "seed": 42
     }
