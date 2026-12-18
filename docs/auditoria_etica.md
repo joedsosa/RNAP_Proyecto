@@ -25,11 +25,13 @@ imágenes ni los archivos que el usuario sube en la aplicación.
 1. **Población limitada.** Las radiografías son solo de niños de un hospital en China y los ECG son de adultos de un
    hospital de Boston grabados hace casi 50 años. Los resultados no se pueden generalizar a adultos, a otros equipos de
    rayos X ni a otras poblaciones.
-2. **Desbalance de clases.** En entrenamiento hay casi tres radiografías con neumonía por cada normal, y el 92 % de los
-   latidos son normales (la clase F tiene solo 380 ejemplos). Por eso los modelos visuales detectan casi todas las
+2. **Desbalance de clases.** En entrenamiento hay casi tres radiografías con neumonía por cada normal, y el 86 % de los
+   latidos son normales (la clase F tiene solo 631 ejemplos). Por eso los modelos visuales detectan casi todas las
    neumonías (recall 0.97 a 1.00) pero confunden entre el 12 % y el 35 % de los casos normales.
-3. **Clases minoritarias del ECG.** La GRU no detecta los latidos S: 1,400 de los 1,406 latidos S de prueba se
-   clasifican como normales (caso de fallo 2). Un sistema así subestimaría arritmias supraventriculares.
+3. **Clases minoritarias y pacientes nuevos en el ECG.** La GRU de 5 clases pierde el 34 % de los latidos S y clasifica
+   como normales 64 de los 462 de prueba (caso de fallo 2). Además, su Macro-F1 de 0.843 se mide con partición
+   cronológica (el mismo paciente está en train y test); con pacientes nuevos baja a 0.444 y casi no detecta S ni F.
+   Un sistema así subestimaría arritmias supraventriculares en personas que nunca vio.
 4. **Pistas espurias.** En el caso de fallo 1, el Grad-CAM se concentra en el borde superior de la imagen (zona de
    clavículas y cuello) y no en el pulmón. El modelo puede aprender marcas del equipo o de la posición del paciente.
 5. **Datos sintéticos.** La aumentación con el CVAE (UD8) bajó el Macro-F1 de 0.929 a 0.889 y empeoró el recall de la
@@ -44,7 +46,7 @@ imágenes ni los archivos que el usuario sube en la aplicación.
 | Falso positivo | Alarma innecesaria | Se muestran las probabilidades de cada modelo y el Grad-CAM para revisar |
 | Imagen distinta a las de entrenamiento | Predicción poco confiable | El autoencoder (UD8) marca la imagen como atípica y el nivel no baja de "medio" |
 | Regla de fusión fija (0.6/0.4) | Una neumonía segura con ECG normal queda en "medio" (caso de fallo 3) | Documentado como limitación; propuesta: regla de máximo si una rama supera 0.9 |
-| Fuga de datos en la evaluación | Métricas infladas | Splits oficiales, ECG separado por paciente, duplicados quitados de val, test evaluado una sola vez |
+| Fuga de datos en la evaluación | Métricas infladas | Splits oficiales, ECG cronológico con auditoría y control por paciente reportado, duplicados quitados de val, test evaluado una sola vez |
 
 ## 5. Transparencia y reproducibilidad
 
@@ -57,5 +59,5 @@ imágenes ni los archivos que el usuario sube en la aplicación.
 ## 6. Conclusión
 
 El prototipo cumple su objetivo académico, pero no es apto para uso clínico: la población de los datos es limitada,
-las clases minoritarias del ECG casi no se detectan y la regla de fusión puede subestimar casos graves. Cualquier uso
+las arritmias S se pierden con frecuencia, sobre todo en pacientes nuevos, y la regla de fusión puede subestimar casos graves. Cualquier uso
 real requeriría datos de la población objetivo, validación con médicos y aprobación ética e institucional.

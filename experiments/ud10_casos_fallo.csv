@@ -1,4 +1,4 @@
 caso,tipo,indice_test,real,detalle,score,nivel,nivel_esperado
-1,visual (falso positivo),103,normal + latido N,UD6 P(neu)=0.9999 | UD7 P(neu)=0.9998 | UD8 atipica=False,0.6049,medio,bajo
-2,secuencial (S clasificado como N),13906,normal + latido S,"GRU: N {'N': 0.995, 'S': 0.0041, 'V': 0.0003, 'F': 0.0006} | 1400 de 1406 latidos S de test se clasifican como N",0.0024,bajo,medio o alto
-3,fusion (neumonia segura queda en medio),0,neumonia + latido N,UD6 P(neu)=0.9998 | UD7 P(neu)=0.9998 | UD8 atipica=False,0.6048,medio,alto
+1,visual (falso positivo),103,normal + latido N,UD6 P(neu)=0.9999 | UD7 P(neu)=0.9998 | UD8 atipica=False,0.6039,medio,bajo
+2,secuencial (S clasificado como N),6501,normal + latido S,"GRU: N {'N': 0.9945, 'S': 0.0041, 'V': 0.0007, 'F': 0.0006, 'Q': 0.0} | 64 de 462 latidos S de test se clasifican como N",0.0026,bajo,medio o alto
+3,fusion (neumonia segura queda en medio),0,neumonia + latido N,UD6 P(neu)=0.9998 | UD7 P(neu)=0.9998 | UD8 atipica=False,0.6039,medio,alto

@@ -41,30 +41,31 @@
     "unidad": "UD9",
     "arquitectura": "GRU",
     "estado": "OK",
-    "clase_pred": "N",
+    "clase_pred": "V",
     "probabilidades": {
-      "N": 0.9935,
-      "S": 0.0049,
-      "V": 0.0005,
-      "F": 0.0011
+      "N": 0.0002,
+      "S": 0.0001,
+      "V": 0.9987,
+      "F": 0.001,
+      "Q": 0.0001
     },
-    "riesgo_secuencial": 0.0065
+    "riesgo_secuencial": 0.9998
   },
   "fusion_tardia": {
     "estado": "OK",
-    "score_triaje": 0.6026,
-    "nivel": "medio",
+    "score_triaje": 0.9999,
+    "nivel": "alto",
     "pesos": {
       "visual": 0.6,
       "secuencial": 0.4
     },
     "riesgo_visual": 1.0,
-    "riesgo_secuencial": 0.0065,
+    "riesgo_secuencial": 0.9998,
     "imagen_atipica": false,
     "avisos": [
       "Prototipo de uso estrictamente academico. No realiza diagnostico medico."
     ]
   },
-  "latencia_ms": 44.7,
+  "latencia_ms": 47.4,
   "dispositivo": "cpu"
 }
