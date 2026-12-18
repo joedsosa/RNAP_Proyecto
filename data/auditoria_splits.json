@@ -19,6 +19,28 @@
     "val": 516,
     "test": 624
   },
+  "ecg_cronologico": {
+    "orden_temporal_ok": true,
+    "registros": 46,
+    "latidos": {
+      "train": 73512,
+      "val": 15690,
+      "test": 15757
+    },
+    "proporciones": {
+      "train": 0.7,
+      "val": 0.149,
+      "test": 0.15
+    },
+    "purga_latidos_por_frontera": 1,
+    "clases": [
+      "N",
+      "S",
+      "V",
+      "F",
+      "Q"
+    ]
+  },
   "pacientes_compartidos_ecg": {
     "train_val": 0,
     "train_test": 0,
@@ -44,6 +66,7 @@
       124,
       200,
       201,
+      202,
       203,
       207,
       209,
@@ -61,7 +84,6 @@
     "val": [
       109,
       113,
-      202,
       205,
       219,
       223,
@@ -76,16 +98,5 @@
       232
     ]
   },
-  "mismo_paciente_en_splits_distintos": [
-    {
-      "registros": [
-        201,
-        202
-      ],
-      "splits": [
-        "train",
-        "val"
-      ]
-    }
-  ]
+  "mismo_paciente_en_splits_distintos": []
 }

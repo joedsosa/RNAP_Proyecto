@@ -83,10 +83,10 @@
       "unidad": "UD9",
       "ruta": "models/ud9_gru.pt",
       "tamano_MB": 0.15,
-      "descripcion": "GRU de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "descripcion": "GRU de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
       "metricas_test": {
-        "macro_f1": 0.4503,
-        "accuracy": 0.8539
+        "macro_f1": 0.843,
+        "acc": 0.9537
       },
       "seed": 42
     },
@@ -95,10 +95,10 @@
       "unidad": "UD9",
       "ruta": "models/ud9_lstm.pt",
       "tamano_MB": 0.2,
-      "descripcion": "LSTM de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "descripcion": "LSTM de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
       "metricas_test": {
-        "macro_f1": 0.4355,
-        "accuracy": 0.8463
+        "macro_f1": 0.7246,
+        "acc": 0.9323
       },
       "seed": 42
     },
@@ -107,10 +107,10 @@
       "unidad": "UD9",
       "ruta": "models/ud9_rnn.pt",
       "tamano_MB": 0.05,
-      "descripcion": "RNN de 2 capas (64 unidades) sobre latidos ECG de 187 muestras",
+      "descripcion": "RNN de 2 capas (hidden 64) sobre latidos ECG de 187 muestras, 5 clases AAMI; el scaler (ajustado solo con train) va dentro del checkpoint",
       "metricas_test": {
-        "macro_f1": 0.2247,
-        "accuracy": 0.7606
+        "macro_f1": 0.4118,
+        "acc": 0.8871
       },
       "seed": 42
     }
