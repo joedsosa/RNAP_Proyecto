@@ -1,20 +1,3 @@
-"""backend/services/ud8_latent_vae.py - Capa 2 (Logica DL), UD8: Autoencoder y VAE condicional.
-
-Sobre PneumoniaMNIST 64x64 (splits oficiales) se entrenan dos modelos con la misma arquitectura convolucional:
-
-  1. AE   : autoencoder determinista. Su error de reconstruccion sirve como detector de imagenes atipicas
-            (fuera de distribucion): si el error supera el percentil 95 de VALIDACION, la imagen se marca como atipica.
-  2. CVAE : VAE condicional (la clase entra al encoder y al decoder). Permite GENERAR radiografias sinteticas
-            de una clase concreta (p. ej. la clase minoritaria 'normal') para aumentacion en el Hito 3,
-            y su espacio latente se visualiza con t-SNE.
-
-Metricas: MSE y PSNR de reconstruccion en test, KL del CVAE, umbral de atipicidad y proyeccion t-SNE.
-
-Contrato con el orquestador (RNAPBackendService):
-    run_ud8_vae(image) -> dict (DTO) con 'error_reconstruccion_mse' y 'es_atipica'.
-
-Uso (desde la raiz del proyecto):  python -m backend.services.ud8_latent_vae --epochs 25
-"""
 import argparse
 import json
 import time
@@ -33,7 +16,7 @@ N_CLASSES = len(IMG_CLASSES)
 MODEL_NAMES = {"ae": "AE_Conv", "cvae": "CVAE_Conv"}
 
 
-# ------------------------------------------------------------------ modelo
+# modelo
 def _down(i, o):
     return nn.Sequential(nn.Conv2d(i, o, 4, 2, 1), nn.BatchNorm2d(o), nn.LeakyReLU(0.2))
 
@@ -43,14 +26,13 @@ def _up(i, o):
 
 
 class ConvVAE(nn.Module):
-    """64x64x1 -> 4x4x256 -> z (LATENT_DIM). variational=False => AE; conditional=True => CVAE."""
 
     def __init__(self, latent_dim=LATENT_DIM, variational=True, conditional=True, n_classes=N_CLASSES):
         super().__init__()
         self.variational, self.conditional, self.n_classes = variational, conditional, n_classes
         in_ch = 1 + (n_classes if conditional else 0)
         cdim = n_classes if conditional else 0
-        self.enc = nn.Sequential(_down(in_ch, 32), _down(32, 64), _down(64, 128), _down(128, 256))   # 64->4
+        self.enc = nn.Sequential(_down(in_ch, 32), _down(32, 64), _down(64, 128), _down(128, 256))
         self.fc_mu = nn.Linear(256 * 4 * 4, latent_dim)
         self.fc_logvar = nn.Linear(256 * 4 * 4, latent_dim) if variational else None
         self.fc_dec = nn.Linear(latent_dim + cdim, 256 * 4 * 4)
@@ -86,14 +68,13 @@ class ConvVAE(nn.Module):
 
     @torch.no_grad()
     def generate(self, n, clase, device="cpu"):
-        """Genera n imagenes sinteticas de la clase indicada (solo CVAE)."""
         z = torch.randn(n, self.fc_mu.out_features, device=device)
         y = torch.full((n,), int(clase), dtype=torch.long, device=device)
         return self.decode(z, y)
 
 
+# perdida del vae
 def vae_loss(recon, x, mu, logvar, beta):
-    """BCE por imagen + beta * KL. Devuelve (total, rec, kl) promediados por imagen."""
     rec = F.binary_cross_entropy(recon, x, reduction="sum") / len(x)
     kl = -0.5 * torch.sum(1 + logvar - mu.pow(2) - logvar.exp()) / len(x)
     return rec + beta * kl, rec, kl
@@ -103,10 +84,9 @@ def count_params(model):
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
-# ------------------------------------------------------------------ evaluacion
+# evaluacion
 @torch.no_grad()
 def recon_errors(model, X, y, device, bs=512):
-    """MSE por imagen (reconstruccion con z = mu) y latentes mu."""
     model.eval()
     errs, mus = [], []
     for i in range(0, len(X), bs):
@@ -117,6 +97,7 @@ def recon_errors(model, X, y, device, bs=512):
     return torch.cat(errs).numpy(), torch.cat(mus).numpy()
 
 
+# evaluacion
 @torch.no_grad()
 def eval_loss(model, X, y, device, beta, bs=512):
     model.eval()
@@ -131,16 +112,15 @@ def eval_loss(model, X, y, device, beta, bs=512):
     return tot / len(X), rec / len(X), kl / len(X)
 
 
-# ------------------------------------------------------------------ entrenamiento
+# entrenamiento
 def train_model(kind, data, epochs=25, batch_size=128, lr=1e-3, device=None, verbose=True):
-    """kind in {'ae','cvae'}. Elige el mejor epoch por loss de VALIDACION."""
     device = device or get_device()
     set_seed(SEED)
     model = ConvVAE(variational=(kind == "cvae"), conditional=(kind == "cvae")).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     Xtr, ytr = data["train"]
     Xva, yva = data["val"]
-    warmup = max(1, epochs // 3)                  # KL annealing: beta sube de 0 a 1 para estabilizar el VAE
+    warmup = max(1, epochs // 3)
     hist = {"train_loss": [], "val_loss": [], "val_rec": [], "val_kl": [], "beta": [], "epoch_time_s": []}
     best, best_state, best_ep = float("inf"), None, 0
     g = torch.Generator().manual_seed(SEED)
@@ -161,7 +141,6 @@ def train_model(kind, data, epochs=25, batch_size=128, lr=1e-3, device=None, ver
             tot += loss.item() * len(idx)
             n += len(idx)
         ep_time = time.time() - t0
-        # para comparar epocas se usa siempre beta = 1 en validacion (loss completa del VAE)
         vl, vr, vk = eval_loss(model, Xva, yva, device, beta=1.0)
         for k, v in zip(hist, [tot / n, vl, vr, vk, beta, ep_time]):
             hist[k].append(v)
@@ -175,7 +154,7 @@ def train_model(kind, data, epochs=25, batch_size=128, lr=1e-3, device=None, ver
     return model, hist, best_ep
 
 
-# ------------------------------------------------------------------ graficas
+# graficas
 def _plt():
     import matplotlib
     matplotlib.use("Agg")
@@ -183,6 +162,7 @@ def _plt():
     return plt
 
 
+# graficas
 def plot_curves(histories, out_png):
     plt = _plt()
     fig, ax = plt.subplots(1, 3, figsize=(15, 4))
@@ -203,6 +183,7 @@ def plot_curves(histories, out_png):
     plt.close(fig)
 
 
+# graficas
 @torch.no_grad()
 def plot_reconstructions(models, X, y, device, out_png, n=8):
     plt = _plt()
@@ -227,6 +208,7 @@ def plot_reconstructions(models, X, y, device, out_png, n=8):
     plt.close(fig)
 
 
+# graficas
 @torch.no_grad()
 def plot_generated(cvae, device, out_png, n=8):
     plt = _plt()
@@ -244,6 +226,7 @@ def plot_generated(cvae, device, out_png, n=8):
     plt.close(fig)
 
 
+# graficas
 def plot_tsne(latents, y, out_png):
     from sklearn.manifold import TSNE
     plt = _plt()
@@ -262,7 +245,7 @@ def plot_tsne(latents, y, out_png):
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ experimento completo
+# experimento completo
 def save_checkpoint(model, kind, extra, ckpt_dir=None):
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
@@ -272,6 +255,7 @@ def save_checkpoint(model, kind, extra, ckpt_dir=None):
     return path
 
 
+# experimento completo
 def run_experiments(epochs=25):
     import pandas as pd
 
@@ -289,7 +273,7 @@ def run_experiments(epochs=25):
         model, hist, best_ep = train_model(kind, data, epochs=epochs, device=device)
         err_val, _ = recon_errors(model, Xva, yva, device)
         err_te, mu_te = recon_errors(model, Xte, yte, device)
-        umbral = float(np.percentile(err_val, 95))          # umbral fijado SOLO con validacion
+        umbral = float(np.percentile(err_val, 95))
         mse = float(err_te.mean())
         psnr = float(np.mean(10 * np.log10(1.0 / np.maximum(err_te, 1e-10))))
         _, _, kl_te = eval_loss(model, Xte, yte, device, beta=1.0)
@@ -325,10 +309,11 @@ def run_experiments(epochs=25):
     return pd.DataFrame(summaries)
 
 
-# ------------------------------------------------------------------ servicio (contrato con el orquestador)
+# servicio
 _CACHE = {}
 
 
+# checkpoints
 def load_service_model(kind="ae", ckpt_dir=None, device="cpu"):
     ckpt_dir = Path(ckpt_dir) if ckpt_dir else project_root() / "models"
     path = ckpt_dir / f"ud8_{kind}.pt"
@@ -344,9 +329,9 @@ def load_service_model(kind="ae", ckpt_dir=None, device="cpu"):
     return _CACHE[key]
 
 
+# servicio para el orquestador
 @torch.no_grad()
 def run_ud8_vae(image=None, ckpt_dir=None, device="cpu"):
-    """Servicio UD8: error de reconstruccion del AE y alerta de imagen atipica (fuera de distribucion)."""
     if image is None:
         return {"unidad": "UD8", "modelo": MODEL_NAMES["ae"], "estado": "sin_entrada"}
     model, ck = load_service_model("ae", ckpt_dir, device)

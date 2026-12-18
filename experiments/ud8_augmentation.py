@@ -1,4 +1,3 @@
-
 import argparse
 import hashlib
 import json
@@ -15,8 +14,8 @@ from backend.services.ud6_cnn import train
 from backend.services.ud8_latent_vae import train_model
 
 
+# auditoria anti-leakage
 def clean_splits(data):
-    """Evita imágenes idénticas entre los conjuntos."""
     clean = {}
     seen = set()
 
@@ -62,15 +61,12 @@ def run_experiment(epochs, vae_epochs, output_dir):
 
     print("Distribución original:", counts.tolist())
 
-    # Experimento A: CNN sin imágenes sintéticas.
     _, _, metrics_a, summary_a = train(
         data,
         epochs=epochs,
         device=device
     )
 
-    # Entrenar el CVAE exclusivamente con los datos
-    # de entrenamiento y seleccionar usando validación.
     cvae, _, _ = train_model(
         "cvae",
         data,
@@ -83,7 +79,6 @@ def run_experiment(epochs, vae_epochs, output_dir):
 
     synthetic_batches = []
 
-    # Generación de imágenes sintéticas por lotes.
     for start in range(0, num_synthetic, 128):
         n = min(128, num_synthetic - start)
 
@@ -113,7 +108,6 @@ def run_experiment(epochs, vae_epochs, output_dir):
         synthetic_labels
     ])
 
-    # Validación y test permanecen sin cambios.
     augmented_data = {
         "train": (X_augmented, y_augmented),
         "val": data["val"],
@@ -125,14 +119,12 @@ def run_experiment(epochs, vae_epochs, output_dir):
         torch.bincount(y_augmented).tolist()
     )
 
-    # Experimento B: CNN con imágenes sintéticas.
     _, _, metrics_b, summary_b = train(
         augmented_data,
         epochs=epochs,
         device=device
     )
 
-    # Guardar resultados reales.
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 

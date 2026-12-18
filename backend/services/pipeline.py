@@ -1,20 +1,3 @@
-"""backend/services/pipeline.py - Orquestador de Capa 2 (UD10): RNAPBackendService.
-
-Une los servicios de cada unidad y aplica la FUSION TARDIA declarada del Equipo 3:
-
-    rama visual     : UD7 (ViT + LoRA) -> prob_neumonia      (si existe UD6, se promedia con la CNN propia)
-    control visual  : UD8 (Autoencoder) -> es_atipica         (imagen fuera de distribucion)
-    rama secuencial : UD9 (GRU)        -> riesgo_secuencial   (1 - P(latido normal))
-
-    score_triaje = w_img * riesgo_visual + w_seq * riesgo_secuencial      (w_img = 0.6, w_seq = 0.4)
-    nivel: bajo (< 0.40) | medio (0.40 - 0.70) | alto (>= 0.70)
-    Si UD8 marca la imagen como atipica, el nivel nunca baja de 'medio' y se agrega un aviso.
-    Si solo llega una modalidad, se usa solo esa (los pesos se renormalizan).
-
-Reglas de capas: este modulo no importa gradio/streamlit, no tiene rutas absolutas y devuelve
-diccionarios JSON-serializables (DTOs). La Capa 3 solo llama a predict_multimodal().
-Prototipo de uso estrictamente academico: no realiza diagnostico medico.
-"""
 import time
 
 from backend.services.common import get_device
@@ -24,15 +7,13 @@ UMBRAL_MEDIO, UMBRAL_ALTO = 0.40, 0.70
 
 
 def _safe(fn, unidad, *args, **kwargs):
-    """Ejecuta un servicio; si falla o aun no existe, devuelve un DTO de error en vez de romper el pipeline."""
     try:
         return fn(*args, **kwargs)
-    except Exception as e:  # noqa: BLE001 - el orquestador no debe caerse por una unidad
+    except Exception as e:
         return {"unidad": unidad, "estado": "no_disponible", "detalle": f"{type(e).__name__}: {e}"}
 
 
 def _run_ud6(image, device):
-    # UD6 (CNN propia) es del Integrante 1. Si su servicio todavia no existe, el pipeline sigue sin el.
     from backend.services.ud6_cnn import run_ud6_cnn
     return run_ud6_cnn(image)
 
@@ -44,7 +25,7 @@ class RNAPBackendService:
         self.ckpt_dir = ckpt_dir
         self.device = device or get_device()
 
-    # ---------------------------------------------------------------- ramas
+    # ramas
     def predict_image(self, image, gradcam=False):
         from backend.services.ud7_transfer_lora import run_ud7_transfer
         from backend.services.ud8_latent_vae import run_ud8_vae
@@ -64,7 +45,7 @@ class RNAPBackendService:
 
         return _safe(run_ud9_seq, "UD9", beat, arch=self.seq_arch, ckpt_dir=self.ckpt_dir, device=self.device)
 
-    # ---------------------------------------------------------------- fusion tardia
+    # fusion tardia
     def fuse(self, image_out=None, series_out=None):
         rv = image_out.get("riesgo_visual") if image_out else None
         rs = series_out.get("riesgo_secuencial") if series_out and series_out.get("estado") == "OK" else None
@@ -96,13 +77,8 @@ class RNAPBackendService:
             "avisos": avisos,
         }
 
-    # ---------------------------------------------------------------- casos de ejemplo (acceso a datos de TEST)
+    # casos de ejemplo
     def sample_case(self, img_clase=None, ecg_clase=None, seed=None):
-        """Devuelve (imagen 64x64 en [0,1], latido ECG crudo en mV, info) tomados SOLO de los splits de test.
-
-        img_clase: 0 normal | 1 neumonia | None. ecg_clase: 'N' | 'S' | 'V' | 'F' | None.
-        La Capa 3 usa esto para cargar ejemplos sin leer archivos ni checkpoints por su cuenta.
-        """
         import numpy as np
 
         from backend.services.common import IMG_CLASSES, load_pneumonia, project_root
@@ -133,7 +109,7 @@ class RNAPBackendService:
                 info["ecg"] = {"indice_test": j, "clase_real": ecg_clase}
         return image, beat, info
 
-    # ---------------------------------------------------------------- punto de entrada para la Capa 3
+    # punto de entrada para la capa 3
     def predict_multimodal(self, image=None, beat=None, gradcam=False):
         t0 = time.time()
         img = self.predict_image(image, gradcam=gradcam) if image is not None else None

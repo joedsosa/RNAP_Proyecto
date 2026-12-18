@@ -1,9 +1,3 @@
-"""UD7 Hito 3: comparación reproducible y evidencia de errores reales.
-
-Ejecutar desde la raíz DESPUÉS de obtener los splits corregidos de UD6 y
-entrenar CNN, Fine-Tuning y LoRA sobre esos mismos splits.
-No ajusta umbrales ni hiperparámetros usando test.
-"""
 import json
 import sys
 import hashlib
@@ -18,7 +12,6 @@ CLASSES = ("normal", "neumonia")
 
 
 def metrics(y, probs):
-    """Métricas binarias verificadas directamente sobre etiquetas de test."""
     y = np.asarray(y).reshape(-1)
     probs = np.asarray(probs)
     if probs.shape != (len(y), 2) or not len(y) or not np.isfinite(probs).all():
@@ -45,7 +38,6 @@ def metrics(y, probs):
 
 
 def select_cases(predictions, n=3):
-    """Prioridad: un FN y un FP cuando existan; LoRA, FT, CNN; índices distintos."""
     errors = predictions[predictions["tipo"].isin(["FN","FP"]) & predictions["modelo_corto"].isin(CORE)].copy()
     priority = {"LoRA":0,"Fine-Tuning":1,"CNN propia":2}
     errors["_priority"] = errors["modelo_corto"].map(priority)
@@ -70,12 +62,50 @@ def digest(path):
         return hashlib.file_digest(f,"sha256").hexdigest()
 
 
+def cnn_reference(cnn, root, exp, data, device, entries):
+    import torch
+    from backend.services.ud7_integrity import (dataset_fingerprint, matching_file_hashes, METHOD)
+    fp=dataset_fingerprint()
+    accepted=matching_file_hashes()
+    e=entries.get("ud6_cnn",{})
+    path=root/e.get("ruta","models/ud6_cnn.pt")
+    original_csv=exp/"ud6_resultados.csv"
+    if path.is_file() and original_csv.is_file() and e.get("dataset_sha256") in accepted:
+        ck=torch.load(path,map_location="cpu",weights_only=True)
+        if ck.get("dataset_sha256") in accepted:
+            model=cnn.load_service_model(device=device)
+            row=pd.read_csv(original_csv)
+            row=row[row.modelo==cnn.MODEL_NAME]
+            if len(row)==1:
+                return model,path,row.iloc[0],"CNN de UD6 con huella comprobada"
+    path=root/"models/ud7_cnn_reference.pt"
+    csv=exp/"ud7_cnn_reference_results.csv"
+    if path.is_file() and csv.is_file():
+        ck=torch.load(path,map_location="cpu",weights_only=True)
+        rows=pd.read_csv(csv)
+        if ck.get("dataset_sha256")==fp and len(rows)==1 and rows.iloc[0]["dataset_sha256"]==fp:
+            model=cnn.CNNPropia()
+            model.load_state_dict(ck["state_dict"]);model.to(device).eval()
+            return model,path,rows.iloc[0],"CNN de referencia UD7 reentrenada en el mismo split"
+    print("CNN de Juan sin huella comprobable: reentrenando referencia UD7 de la misma arquitectura (20 épocas).")
+    model,hist,test_m,summ=cnn.train(data,epochs=20,device=device)
+    summ["modelo"]="CNN_Referencia_UD7";summ["dataset_sha256"]=fp
+    torch.save({"state_dict":{k:v.cpu() for k,v in model.state_dict().items()},
+                "classes":["normal","neumonia"],"test_metrics":test_m,
+                "dataset_sha256":fp,"dataset_fingerprint_method":METHOD},path)
+    pd.DataFrame([summ]).to_csv(csv,index=False)
+    (exp/"ud7_cnn_reference_history.json").write_text(json.dumps(hist,indent=2),encoding="utf-8")
+    return model,path,pd.Series(summ),"CNN de referencia UD7 reentrenada en el mismo split"
+
+
+# experimento completo
 def main():
     import torch
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from backend.services.common import project_root, get_device, load_pneumonia, dataset_fingerprint, audit_image_splits
+    from backend.services.common import project_root, get_device
+    from backend.services.ud7_integrity import load_pneumonia, dataset_fingerprint, audit_image_splits
     from backend.services import ud6_cnn as cnn, ud7_transfer_lora as vit
     root=project_root()
     exp=root/"experiments"
@@ -89,37 +119,36 @@ def main():
     y=yt.numpy().reshape(-1)
     manifest=json.loads((root/"models/manifest_models.json").read_text(encoding="utf-8"))
     entries={x["nombre"]:x for x in manifest["checkpoints"]}
-    csvs={"CNN propia":pd.read_csv(exp/"ud6_resultados.csv"),
-          "transfer":pd.read_csv(exp/"ud7_resultados.csv")}
+    cnn_model,cnn_path,cnn_row,cnn_origin=cnn_reference(cnn,root,exp,data,device,entries)
+    transfer=pd.read_csv(exp/"ud7_resultados.csv")
     specs=[
-        ("CNN propia","ud6_cnn",None,cnn.MODEL_NAME),
+        ("CNN propia","ud6_cnn",None,str(cnn_row["modelo"])),
         ("Fine-Tuning","ud7_full_ft","full_ft",vit.MODE_NAMES["full_ft"]),
         ("LoRA","ud7_lora","lora",vit.MODE_NAMES["lora"])]
     if "ud7_linear_probe" in entries and entries["ud7_linear_probe"].get("dataset_sha256")==fp:
         specs.append(("Linear Probe","ud7_linear_probe","linear_probe",vit.MODE_NAMES["linear_probe"]))
     results, details, loaded = [], [], {}
     for short, checkpoint, mode, model_name in specs:
-        entry=entries.get(checkpoint,{})
-        if entry.get("dataset_sha256")!=fp:
-            raise RuntimeError(f"{checkpoint}: faltan pesos trazables al mismo split H3. Entrene el modelo correspondiente.")
-        path=root/entry["ruta"]
-        if not path.is_file(): raise FileNotFoundError(path)
-        source=csvs["CNN propia"] if mode is None else csvs["transfer"]
-        row=source[source.modelo==model_name]
-        if len(row)!=1: raise ValueError(f"Resumen de entrenamiento no único: {model_name}")
-        row=row.iloc[0]
-        if "dataset_sha256" in row and row["dataset_sha256"]!=fp:
-            raise ValueError(f"Resumen de entrenamiento de otro dataset: {model_name}")
         if mode is None:
-            model=cnn.load_service_model(device=device)
+            model,path,row=cnn_model,cnn_path,cnn_row
             probs=cnn.predict_proba(model,X,device)
+            origin=cnn_origin
         else:
+            entry=entries.get(checkpoint,{})
+            if entry.get("dataset_sha256")!=fp:
+                raise RuntimeError(f"{checkpoint}: faltan pesos trazables al mismo split UD7.")
+            path=root/entry["ruta"]
+            if not path.is_file(): raise FileNotFoundError(path)
+            row=transfer[transfer.modelo==model_name]
+            if len(row)!=1: raise ValueError(f"Resumen de entrenamiento no único: {model_name}")
+            row=row.iloc[0]
+            if "dataset_sha256" in row and row["dataset_sha256"]!=fp:
+                raise ValueError(f"Resumen de entrenamiento de otro dataset: {model_name}")
             model,ck=vit.load_service_model(mode,device=device)
             probs=vit.predict_proba(model,X,device)
+            origin="ViT entrenado por UD7"
         loaded[short]=(model,mode,probs)
         m,pred=metrics(y,probs)
-        # Tiempo y parámetros provienen de la corrida real registrada; verificar que
-        # el resumen coincide con las métricas de los pesos reabiertos.
         if not np.isclose(float(row["test_macro_f1"]),m["test_macro_f1"],atol=.001):
             raise RuntimeError(f"CSV y checkpoint difieren en F1: {model_name}. Revise la corrida antes de publicar.")
         total=sum(p.numel() for p in model.parameters())
@@ -130,7 +159,7 @@ def main():
         result={"modelo":model_name,"modelo_corto":short,"params_totales":total,
                 "params_entrenables":trainable,"pct_params_entrenables":100*trainable/total,
                 "t_epoca_s":float(row["t_epoca_s"]),"t_total_s":float(row["t_total_s"]),
-                "dataset_sha256":fp,"checkpoint_sha256":digest(path),**m}
+                "dataset_sha256":fp,"checkpoint_sha256":digest(path),"origen_modelo":origin,**m}
         results.append(result)
         for i,(a,b,p) in enumerate(zip(y,pred,probs)):
             tipo="VP" if a==b==1 else "VN" if a==b==0 else "FN" if a==1 else "FP"
@@ -174,6 +203,7 @@ def main():
         plt.close(fig)
     lines=["# UD7 · Análisis de errores reales en test","",
            f"Dataset SHA-256: `{fp}`. Total: {len(y)} imágenes de prueba.",
+           f"Origen CNN: {cnn_origin}.",
            "Se usó argmax (sin reajustar el umbral con test). Los tiempos proceden de los entrenamientos registrados.",
            "", "## Comparación de fallos","",
            "| Modelo | FP | FN | Sensibilidad | Especificidad | Macro-F1 |",
